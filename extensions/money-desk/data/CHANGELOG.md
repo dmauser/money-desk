@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.1] — 2026-12-09
+
+### Fixed
+
+- **Mortgage Strategy Review workbook** now reaches the same answers as
+  the skill:
+  - Pay down vs invest no longer taxes both sides. Prepaying earns the
+    full mortgage rate unless the user itemizes (new `itemizes` input),
+    while the investment return is after tax. With the template defaults
+    the verdict flips from "Invest" to "Pay down" (6.75% guaranteed vs
+    5.32% expected).
+  - Refinance figures are measured over the planned holding period (new
+    `holding_months` input) the way `md_calc` → `refinance` measures
+    them, instead of over the full loan term; break-even is rounded up
+    and judged against the hold, not a fixed 36 months.
+- `tests/test_xlsx_mortgage_strategy.py` recalculates the workbook and
+  checks it against the `refinance` calculator's numbers.
+
 ## [0.27.0] — 2026-12-09
 
 ### Added

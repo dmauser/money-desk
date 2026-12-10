@@ -35,6 +35,10 @@
 
 ## 🆕 What's New
 
+### v0.27.1 — Mortgage workbook fix
+
+The Mortgage Strategy Review spreadsheet now agrees with the skill: pay-down-versus-invest accounts for whether you itemize, and refinance savings are measured over how long you plan to keep the loan.
+
 ### v0.27.0 — 2027 figures and a full skill review
 
 `md_facts` and `md_calc` now carry a table per tax year. The 2027 table holds the published IRS, SSA, CMS, FHFA and HUD figures, and both tools pick the year from today's date unless you pass `tax_year` — next year's table is offered from October, last year's during filing season. Values not yet published for 2027 are left empty with a warning rather than copied from 2026. A review of all 95 skills corrected 79 of them, mostly for the 2025 tax law (OBBBA) and for rule tables that could reach the wrong recommendation.
