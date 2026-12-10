@@ -23,9 +23,9 @@ description: For an existing mortgage holder, evaluate refinance, recast, ARM-vs
 
 1. **Compute new payment** at the quoted terms.
 2. **Compute monthly savings** = old P&I − new P&I.
-3. **Compute true closing cost** (lender + third-party + escrow funding − escrow refund − rate-buydown credits).
+3. **Compute true closing cost** (lender + third-party − lender / rate credits; escrow funding and the old escrow refund are excluded — they are the borrower's own money moving between accounts).
 4. **Break-even** = closing cost ÷ monthly savings (months).
-5. **Decision**: refi only if planned holding period ≥ 1.5× break-even and the holding-period net benefit is positive (Determinism rules).
+5. **Decision**: refi only if the holding-period net benefit is positive and break-even falls at least 12 months before the planned holding period ends — the same rule as Refinance Analysis (Debt Strategist); see Determinism rules.
 6. **Total-interest comparison** over remaining holding period: old vs new — refi can have shorter break-even but worse total interest if user is restarting a 30-year amortization.
 7. **ARM-vs-fixed**: compare initial-rate savings against worst-case post-reset rate (current rate + max periodic cap, current rate + lifetime cap). Default rule: prefer fixed unless ARM initial-period exceeds planned holding period by ≥ 2 years.
 8. **Recast (if windfall)**: paying down principal and re-amortizing at same rate / term lowers monthly payment without restarting amortization or closing costs. Usually requires a minimum principal curtailment and a recast fee — use the servicer's actual figures. Compare to investing the same lump sum at after-tax expected return.
@@ -78,21 +78,21 @@ Core names follow the named ranges in this skill's `template.xlsx.json` (workboo
 | Alternative investment return | **Ask**; else `(1 + md_facts behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate) × (1 + .long_term_inflation_rate) − 1` | `[ASSUMPTION]` |
 | Market-rate benchmark | `md_facts` → `behavioral_assumptions_safe_defaults.mortgage_rate_assumption_check_freddie_pmms` → fetch Freddie Mac PMMS via `md_sources`, else `[UNSOURCED]` | — |
 | Mortgage-interest deduction cap | `md_facts` → `mortgage_and_real_estate_2026.mortgage_interest_deduction_cap_post_tcja` | `[FHFA / IRS RE 2026]` |
-| Standard deduction (itemizing test) | `md_facts` → `income_tax_brackets_mfj_2026.standard_deduction_mfj` / `_single` / `_hoh` | `[IRS 2026 limits]` |
+| Standard deduction (itemizing test) | `md_facts` → `income_tax_brackets_mfj_2026.standard_deduction_mfj` / `_single` / `_hoh` | `[IRS 2026 brackets]` |
 | Conforming loan limit (cash-out size) | `md_facts` → `mortgage_and_real_estate_2026.conforming_loan_limit_one_unit_baseline` / `.conforming_loan_limit_one_unit_high_cost_ceiling` | `[FHFA / IRS RE 2026]` |
-| Refi rule of thumb | Holding period ≥ 1.5 × break-even (Workflow step 5) | `[ASSUMPTION]` |
+| Refi rule | Same as Refinance Analysis: hold-period saving > 0 and break-even ≤ holding period − 12 months (Workflow step 5) | `[ASSUMPTION]` |
 
 ### Calculation method
 
-> **Calculators:** `md_calc` → `loan_amortization` for every fixed-rate loan payment, balance and payoff time; `md_calc` → `federal_income_tax` for ordinary tax, marginal rate and bracket headroom. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
+> **Calculators:** `md_calc` → `refinance` for the refi question's break-even and holding-period comparison (step 2); `md_calc` → `loan_amortization` for every other fixed-rate loan payment, balance and payoff time; `md_calc` → `federal_income_tax` for ordinary tax, marginal rate and bracket headroom. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
 
 Monthly rate `j = rate/100/12`. Work in cents; report whole dollars, months as integers (break-even rounded up).
 
 1. **Workbook metrics** (exactly as `template.xlsx.json`): `current_monthly_pi = PMT(current_rate/12, current_remaining_yrs × 12, −current_balance)`; `refi_monthly_pi = PMT(refi_rate/12, refi_term_yrs × 12, −current_balance)`; `current_total_interest = current_monthly_pi × current_remaining_yrs × 12 − current_balance`; `refi_total_interest = refi_monthly_pi × refi_term_yrs × 12 − current_balance`; `monthly_savings = current − refi P&I`; `breakeven_months = ceil(refi_costs / monthly_savings)` (N/A if savings ≤ 0); `net_benefit_full_term = current_total_interest − refi_total_interest − refi_costs`.
-2. **Holding-period comparison** (H = `holding_months`, capped at each loan's remaining months): `old_cost = current_monthly_pi × H + balance_old(H)`; `new_cost = refi_costs + refi_monthly_pi × H + balance_new(H)`; `net_benefit_hold = old_cost − new_cost`. `balance(H)` from the standard amortization formula.
-3. **Extra principal / recast vs invest** (workbook rule): math winner = "Invest" if `alt_invest_return > current_rate`, else "Pay down" (both legs taxed at `marginal_tax_rate` in the workbook, so the tax term cancels). Recast: new payment = `PMT(j, remaining months, −(current_balance − lump_sum_usd))`; payment drop = old − new; cost = `recast_fee_usd`.
+2. **Holding-period comparison** — call `md_calc` → `refinance` with `current` = `{ balance_usd: current_balance, rate_pct: current_rate, months_remaining: current_remaining_yrs × 12 }`, `proposed` = `{ rate_pct: refi_rate, term_months: refi_term_yrs × 12, closing_costs_usd: refi_costs }`, `hold_months` = `holding_months`. Use its `hold_period.saving_usd` as `net_benefit_hold`, its `break_even_months` as `breakeven_months` and its `lifetime_interest.delta_usd` as `lifetime_delta` in the Decision rules (it computes `old_cost = payments over H + balance_old(H)`, `new_cost = refi_costs + payments over H + balance_new(H)`, H capped at each loan's remaining months).
+3. **Extra principal / recast vs invest:** `paydown_return = current_rate × (1 − marginal_tax_rate/100)` if `itemizes` = true (and the loan is within the `md_facts` mortgage-interest cap), else `current_rate` (a non-itemizer gets no tax benefit from the interest, so prepaying saves the full rate); `invest_return = alt_invest_return × (1 − marginal_tax_rate/100)`. Math winner = "Invest" if `invest_return > paydown_return`, else "Pay down". State that the prepayment return is guaranteed and the investment return is not. (The workbook's "math winner" cell taxes both legs and so compares the raw rates; when it disagrees, this step governs and the difference is stated.) Recast: new payment = `PMT(j, remaining months, −(current_balance − lump_sum_usd))`; payment drop = old − new; cost = `recast_fee_usd`.
 4. **ARM vs fixed:** worst-case ARM rate = `initial_rate_pct + lifetime_cap_pct`; worst-case path: initial rate for `initial_period_years`, then +`periodic_cap_pct` at each annual reset until the worst-case rate, re-amortizing the remaining balance at each reset. `initial_savings = (fixed P&I − ARM P&I) × min(H, initial period months)`.
-5. **Equity access:** HELOC cost over H = `heloc_costs_usd` + interest-only on `cash_needed_usd` at `heloc_rate_pct` for H months (first mortgage unchanged); cash-out cost over H = `cash_out_costs_usd` + (new loan interest on `current_balance + cash_needed_usd` at `cash_out_rate_pct` − old-loan interest at `current_rate`) over H. `blended_rate = (current_balance × current_rate + cash_needed_usd × heloc_rate_pct) / (current_balance + cash_needed_usd)`.
+5. **Equity access:** HELOC cost over H = `heloc_costs_usd` + interest-only on `cash_needed_usd` at `heloc_rate_pct` for H months (first mortgage unchanged); cash-out cost over H = `cash_out_costs_usd` + (new loan interest on `current_balance + cash_needed_usd` at `cash_out_rate_pct` − old-loan interest at `current_rate`) over H. `blended_rate = (current_balance × current_rate + cash_needed_usd × heloc_rate_pct) / (current_balance + cash_needed_usd)`. Report `ltv_after = (current_balance + cash_needed_usd) / property_value_usd × 100` and flag it when > 80% (mortgage insurance / pricing; `occupancy` = `investment` usually carries a lower maximum — use the lender's quoted limit).
 6. Any missing required input → stop and list it.
 
 ### Decision rules
@@ -103,14 +103,16 @@ Evaluate top to bottom; the first row whose `question` matches and whose conditi
 |---|---|---|---|
 | 1 | any | Required input missing | No recommendation — list inputs |
 | 2 | refi | `net_benefit_hold ≤ 0` | **Stay** in the current loan |
-| 3 | refi | `monthly_savings > 0` and `holding_months < 1.5 × breakeven_months` | **Stay** — payback too long for the holding period |
-| 4 | refi | `net_benefit_hold > 0` | **Refinance** |
-| 5 | arm_vs_fixed | `arm.initial_period_years × 12 ≥ holding_months + 24` | **ARM** (initial period outlasts the hold by ≥ 2 years) |
-| 6 | arm_vs_fixed | any | **Fixed** |
-| 7 | recast_or_invest | workbook math winner = "Pay down" | **Prepay / recast** (recast if the user wants a lower payment and `recast_fee_usd` ≤ 12 × payment drop) |
-| 8 | recast_or_invest | any | **Invest** the lump sum / extra cash |
-| 9 | equity_access | `blended_rate < cash_out_rate_pct` or HELOC cost over H ≤ cash-out cost over H | **HELOC** — keep the first lien |
-| 10 | — | Otherwise | **Cash-out refinance** |
+| 3 | refi | `monthly_savings > 0` and `breakeven_months > holding_months` | **Stay** — the costs are not recovered within the holding period |
+| 4 | refi | `monthly_savings > 0` and `breakeven_months > holding_months − 12` | **Wait** — marginal; re-quote if rates fall another 0.25 pp or costs drop |
+| 5 | refi | `refi_term_yrs × 12 > current_remaining_yrs × 12 + 12` and `lifetime_delta < 0` | **Refinance with a matched term** — rerun step 2 with the shortest standard term ≥ the remaining term (if it still passes rows 2–4), else **Stay** |
+| 6 | refi | any | **Refinance** |
+| 7 | arm_vs_fixed | `initial_savings > 0` and `arm.initial_period_years × 12 ≥ holding_months + 24` | **ARM** (cheaper than the fixed quote, and the initial period outlasts the hold by ≥ 2 years) |
+| 8 | arm_vs_fixed | any | **Fixed** |
+| 9 | recast_or_invest | step-3 math winner = "Pay down" | **Prepay / recast** (recast if the user wants a lower payment and `recast_fee_usd` ≤ 12 × payment drop) |
+| 10 | recast_or_invest | any | **Invest** the lump sum / extra cash |
+| 11 | equity_access | `blended_rate < cash_out_rate_pct` or HELOC cost over H ≤ cash-out cost over H | **HELOC** — keep the first lien |
+| 12 | — | Otherwise | **Cash-out refinance** |
 
 ### Output template
 

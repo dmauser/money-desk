@@ -35,6 +35,10 @@
 
 ## 🆕 What's New
 
+### v0.27.0 — 2027 figures and a full skill review
+
+`md_facts` and `md_calc` now carry a table per tax year. The 2027 table holds the published IRS, SSA, CMS, FHFA and HUD figures, and both tools pick the year from today's date unless you pass `tax_year` — next year's table is offered from October, last year's during filing season. Values not yet published for 2027 are left empty with a warning rather than copied from 2026. A review of all 95 skills corrected 79 of them, mostly for the 2025 tax law (OBBBA) and for rule tables that could reach the wrong recommendation.
+
 ### v0.26.1 — Review sheet and plugin icon
 
 [docs/FINANCE_REVIEW.md](./docs/FINANCE_REVIEW.md) collects every skill's decision rules and assumed defaults in one place, with a sign-off table, so a finance professional can check the judgment calls. The plugin also has an icon now.
@@ -900,7 +904,7 @@ money-desk/
 │       │       ├── monthly-plan/SKILL.md
 │       │       └── subscription-audit/SKILL.md
 │       └── …                                  # 20 specialists, same shape (see The Team)
-│   └── data/facts-2026.json                   # md_facts: verified 2026 limits, brackets, tables
+│   └── data/facts-<year>.json                 # md_facts: verified limits, brackets, tables — one file per tax year (2026, 2027)
 ├── tests/
 │   ├── manifest-consistency.test.mjs          # every tool resolves to non-empty content
 │   ├── routes.test.mjs                        # every route regex matches a canonical phrase

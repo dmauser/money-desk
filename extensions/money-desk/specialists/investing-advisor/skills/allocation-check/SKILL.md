@@ -89,7 +89,7 @@ description: Compare current asset allocation to a target appropriate for the us
    - If `drawdown_behavior = sold`, subtract 10.
    - Clamp to [0, 100], then round to the nearest 5 (halves round up). Bond target = `100 − equity target`; cash target = 0.
 4. **Target sub-sleeves.** `sub_target_pct = equity_target_pct × split_pct / 100` using `equity_split` or the default 65/25/10.
-5. **Deltas.** For each sleeve: `delta_pct = current_pct − target_pct`; `delta_usd = target_pct / 100 × total_usd − sleeve_usd` (positive = buy). Compute in cents; report whole dollars and percents to one decimal.
+5. **Deltas.** For each sleeve: `delta_pct = target_pct − current_pct`; `delta_usd = target_pct / 100 × total_usd − sleeve_usd` (both positive = underweight / buy, negative = overweight / sell). Compute in cents; report whole dollars and percents to one decimal.
 6. **Drift bands.** `band_pct = min(5, 0.20 × target_pct)` (5 pp absolute or 20% relative, whichever is tighter). A sleeve is *out of band* if `|delta_pct| > band_pct`. A sleeve with target 0 and current > 0 is out of band if current > 5.
 7. **Rebalance route.** `gross_move_usd = Σ max(delta_usd, 0)`. Route = `contributions` if `gross_move_usd ≤ new_contributions_annual_usd`; else `tax_advantaged` if the overweight sleeves' value held in non-taxable accounts ≥ `gross_move_usd`; else `taxable_sells`.
 8. **Stress check.** `stress_loss_pct = equity_target_pct × 50 / 100`; `stress_loss_usd = total_usd × stress_loss_pct / 100`. Repeat for the current allocation.
@@ -117,7 +117,7 @@ Evaluate top to bottom; the first match is the recommendation.
 Target **{equity}/{bond}/{cash}** ({framework or "user target"}). Status: **{decision rule # → recommendation}**.
 
 ## Current vs target
-| Sleeve | Current $ | Current % | Target % | Delta % | Band ± | Delta $ (buy + / sell −) | Out of band? |
+| Sleeve | Current $ | Current % | Target % | Delta % (buy + / sell −) | Band ± | Delta $ (buy + / sell −) | Out of band? |
 |---|---|---|---|---|---|---|---|
 
 ## Equity sub-allocation

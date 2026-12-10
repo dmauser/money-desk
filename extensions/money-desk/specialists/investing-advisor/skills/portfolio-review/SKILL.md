@@ -62,8 +62,9 @@ Names match the `md_iv_skill_portfolio_review` intake schema.
 - `holdings` — list of `{ ticker, shares?, current_value, cost_basis?, account_type }`; `account_type` ∈ `taxable`, `traditional_401k`, `roth_401k`, `traditional_ira`, `roth_ira`, `hsa`, `529`, `other`
 - `account_types_summary` — free text
 - `target_allocation` — string `"stocks/bonds/cash/alts"` in percents, e.g. `"60/30/10/0"`
-- `time_horizon_years` — integer
-- `risk_tolerance` — `conservative` | `moderate` | `aggressive`
+- `time_horizon_years` — integer (context passed to the Allocation Check hand-off; not used in this skill's math)
+- `risk_tolerance` — `conservative` | `moderate` | `aggressive` (context passed to the Allocation Check hand-off; not used in this skill's math)
+- `filing_status` — `mfj` | `single` | `hoh` | `mfs` (selects the LTCG bracket table for the concentration exit cost)
 - `constraints` — free text (RSU concentration, ESG, sector exclusions, tax-lot restrictions)
 - `employer_ticker` — optional string; employer stock incl. unvested RSUs / ESPP
 - `cash_reserve_target_usd` — optional number; cash the user wants kept in the brokerage
@@ -84,7 +85,7 @@ Names match the `md_iv_skill_portfolio_review` intake schema.
 
 1. **Inventory.** One row per holding; `pct = current_value / total × 100`; `unrealized = current_value − cost_basis` (taxable only; blank if basis missing).
 2. **Allocation.** Sum by asset class into stocks / bonds / cash / alts; `delta_pp = current − target`; out of band if `|delta_pp| > min(5, 0.20 × target)` (same band as Allocation Check).
-3. **Concentration.** For each individual security (not a diversified fund), `position_pct`; add employer stock across all accounts plus unvested RSUs / ESPP into one line. Flag ≥ 10.0%. Tax exit cost (taxable lots) = `unrealized × ltcg rate` from `md_facts` → `income_tax_brackets_mfj_2026.ltcg_qualified_dividend_brackets_mfj` (MFJ; otherwise **Ask**).
+3. **Concentration.** For each individual security (not a diversified fund), `position_pct`; add employer stock across all accounts plus unvested RSUs / ESPP into one line. Flag ≥ 10.0%. Tax exit cost (taxable lots) = `unrealized × ltcg rate` from `md_facts` → `income_tax_brackets_mfj_2026.ltcg_qualified_dividend_brackets_mfj` (other statuses: `.ltcg_qualified_dividend_brackets_single` / `.ltcg_qualified_dividend_brackets_hoh` / `.ltcg_qualified_dividend_brackets_mfs`, chosen by `filing_status`), tagged `[IRS 2026 brackets]`.
 4. **Cost.** `weighted_er = Σ(value × ER) / Σ value`; flag every fund with ER > 0.20; `$ drag = value × ER / 100`.
 5. **Location.** Flag each holding of REITs, taxable bonds, high-yield bonds or active funds with turnover > 50% that sits in `taxable` while any tax-advantaged account holds broad equity index funds. $ leak is computed only by Asset Location Review (cite "see Asset Location Review").
 6. **Performance.** For each active fund: trailing 3-year and 5-year annualized return vs its category index fund. Flag only if it trails on **both** periods.

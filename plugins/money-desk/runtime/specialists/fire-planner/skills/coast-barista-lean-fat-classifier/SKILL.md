@@ -88,6 +88,8 @@ FIRE flavor is a working hypothesis, not a contract. Most users shift flavors at
 - `part_time_income_annual_usd` — number (0 = none); `part_time_years` — integer
 - `effective_tax_rate_pct` — number, for the "+20% income" path
 - `coast_retirement_age` — integer, optional; the normal retirement age used for the Coast FIRE test (default 65)
+- `annual_healthcare_pre65`, `annual_healthcare_post65` — numbers, $ per year (household), today's dollars — same keys as FIRE Number Calculator
+- `spend_includes_healthcare` — boolean; do the floor and comfortable spends already include healthcare?
 
 ### Assumptions
 
@@ -95,6 +97,7 @@ FIRE flavor is a working hypothesis, not a contract. Most users shift flavors at
 |---|---|---|
 | Income, spend, savings rate, portfolio, floor and comfortable spend, quit age, planning age, real return | **Ask — no default** | — |
 | Lifestyle priorities, career attachment, spouse alignment | **Ask — no default** | — |
+| Healthcare pre/post-65, `spend_includes_healthcare` | **Ask — no default** (run Pre-65 Healthcare Plan first if unknown) — the targets carry the same healthcare layers as FIRE Number Calculator | — |
 | Withdrawal rate | Horizon rule shared with FIRE Number Calculator: `H = planning_to_age − earliest_quit_age`; H ≤ 30 → 4.0%, 31–49 → 3.5%, ≥ 50 → 3.0% | `[ASSUMPTION]` |
 | Normal retirement age for Coast FIRE (`coast_retirement_age`) | 65 (community convention; same rule as FIRE Number Calculator) | `[ASSUMPTION]` |
 | Spend bands for naming | Lean ≤ $50,000; Chubby $50,001–$199,999; Fat ≥ $200,000 (household, today's $; community convention) | `[ASSUMPTION]` |
@@ -104,10 +107,12 @@ FIRE flavor is a working hypothesis, not a contract. Most users shift flavors at
 
 ### Calculation method
 
+> **Calculator:** get the step-2 targets and the step-3 coast test from `md_calc` → `fire_number` with `target_annual_spend = comfortable_spend_annual_usd`, `lean_annual_spend = hard_floor_spend_annual_usd`, `target_fi_age = earliest_quit_age`, `annual_savings_usd = S` (step 1), `part_time_income_annual = part_time_income_annual_usd`, and the other keys under their own names (`current_age`, `planning_to_age`, `expected_real_return_pct`, balances, `part_time_years`, `coast_retirement_age`, `annual_healthcare_pre65`, `annual_healthcare_post65`, `spend_includes_healthcare`). Read the row for the headline withdrawal rate: its FIRE number is **Comfortable**, plus its lean / chubby / fat / barista targets, coast-needed-today and years to close. Use its numbers verbatim, tagged `[CALCULATED]`; years to the Lean / Barista / Chubby / Fat targets (step 4) and the step-5 paths are worked by hand from those targets. The steps below define what it computes — work them by hand only if `md_calc` is unavailable.
+
 Real dollars, annual compounding, `r = expected_real_return_pct / 100`, savings at end of year.
 
 1. `P = Σ balances`; `S = gross_income_annual_usd × savings_rate_pct / 100`; `M = 100 / WR`; `quit_gap = earliest_quit_age − current_age`.
-2. **Targets:** Lean `= hard_floor × M`; Comfortable `= comfortable × M`; Chubby `= 1.5 × Lean`; Fat `= max(comfortable, 200000) × M`; Barista `= Comfortable − part_time_income × AF(r, part_time_years)` with `AF = (1 − (1 + r)^−n)/r`.
+2. **Targets** (each = core spend × `M` + the healthcare layers of FIRE Number Calculator steps 2–3, so both skills give the same numbers): Lean `= hard_floor × M` + the healthcare layers (the calculator adds the layers to the lean spend as given); Comfortable from the `comfortable` core spend; Chubby `= 1.5 × Lean`; Fat `= max(comfortable core, 200000) × M` + the healthcare layers; Barista `= Comfortable − part_time_income × AF(r, part_time_years)` with `AF = (1 − (1 + r)^−n)/r`.
 3. **Coast:** `coast_need_today = Comfortable / (1 + r)^(coast_retirement_age − current_age)`; coast = `P ≥ coast_need_today`.
 4. **Years to each target:** smallest integer `n` with `P(1 + r)^n + S((1 + r)^n − 1)/r ≥ target`; cap 60 → "> 60".
 5. **Paths for the recommended flavor:** spend −10% (`S + 0.10 × current_spend`, target × 0.90); income +20% (`S + 0.20 × gross × (1 − effective_tax_rate/100)`).

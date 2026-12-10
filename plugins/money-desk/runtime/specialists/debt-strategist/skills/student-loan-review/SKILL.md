@@ -21,17 +21,18 @@ description: Review federal and private student loans — repayment plan choice 
 
 1. **Separate federal from private.** Federal loans have unique protections (IDR, PSLF, deferment, forbearance, death/disability discharge) that should NOT be given up lightly.
 2. **Federal repayment plan selection.**
-   - Standard 10y — fastest, most total interest typically lowest unless IDR forgiveness applies.
+   - Standard — fastest, total interest typically lowest unless forgiveness applies. Loans first disbursed before July 1, 2026: 10 years. Loans first disbursed on or after July 1, 2026: the Tiered Standard plan (fixed term of 10–25 years set by balance — look up the term on StudentAid.gov; do not assume 120 months).
    - Graduated / Extended — niche.
-   - IDR variants (SAVE, PAYE, IBR, ICC — confirm currently-available plans by working year, as the landscape shifts with policy changes). IDR payment = % of discretionary income; remaining balance forgiven at 20/25/10 years depending on plan and tier.
-3. **PSLF qualification.** Working at qualifying employer (501(c)(3), gov't), on IDR plan (or 10y standard), making 120 qualifying payments. Track via PSLF Help Tool. If on path → minimize payments (IDR), do NOT prepay.
+   - **Repayment Assistance Plan (RAP)** — available from July 1, 2026 (P.L. 119-21) and the only income-driven plan for loans first disbursed on or after that date. Payment = 1%–10% of total AGI (not discretionary income), less $50/month per dependent, minimum $10/month; remaining balance forgiven after 360 qualifying payments (30 years). Parent PLUS loans are not eligible.
+   - Legacy IDR plans (IBR, PAYE, ICR) — existing loans only; payment = % of discretionary income. SAVE has ended and PAYE / ICR are being wound down — verify current plan terms and transition deadlines at StudentAid.gov for the working date.
+3. **PSLF qualification.** Direct Loans only (FFEL, Perkins and Parent PLUS loans must first be consolidated into a Direct Consolidation Loan — verify plan access for consolidated Parent PLUS at StudentAid.gov), working at qualifying employer (501(c)(3), gov't), on a qualifying plan (RAP, a legacy IDR plan, or 10y standard — the Tiered Standard plan does not qualify), making 120 qualifying payments. Track via PSLF Help Tool. If on path → minimize payments (IDR), do NOT prepay.
 4. **Refinance decision (federal → private).**
    - Pros: lower rate (if credit + income strong).
    - Cons: lose IDR, PSLF, death/disability discharge, deferment options.
    - Strong refi case: high-income borrower, no PSLF intent, large balance with high rate.
    - Weak refi case: any PSLF possibility, lower income, uncertain employment.
 5. **Payoff vs invest the difference.** Compare loan rate (after any tax benefit) to expected real after-tax return. Rate ≥ 7% → pay aggressively. Rate ≤ 5% → minimum + invest the surplus. 5–7% → split extra cash 50/50. Loans on a PSLF / IDR-forgiveness path are never prepaid (Determinism rules table B).
-6. **Tax interaction.** Student loan interest deduction up to $2,500/yr (IRC § 221); the income phase-out range is year-specific and not in `md_facts` — look it up via `md_sources` (IRS Pub. 970) or tag `[UNSOURCED]`. IDR forgiveness has been temporarily tax-free under recent law — flag the current working-year status.
+6. **Tax interaction.** Student loan interest deduction up to $2,500/yr (IRC § 221); the income phase-out range is year-specific and not in `md_facts` — look it up via `md_sources` (IRS Pub. 970) or tag `[UNSOURCED]`. IDR / RAP forgiveness discharged in 2026 or later is generally federal taxable income (the American Rescue Plan exclusion ended December 31, 2025 — IRS Taxpayer Advocate Service); PSLF, Teacher Loan Forgiveness and death / disability discharges stay tax-free, and insolvency (Form 982) can reduce the tax. State treatment varies — flag it.
 7. **Action list.** Specific plan name to enroll in, employment certification cadence (annual for PSLF), refi quotes to gather if applicable.
 
 ## Required citations
@@ -59,9 +60,11 @@ description: Review federal and private student loans — repayment plan choice 
 
 ### Input keys
 
-- `loans` — list of `{ name, servicer, federal (bool), type (direct_sub | direct_unsub | grad_plus | parent_plus | perkins | ffel | private), balance_usd, rate_pct, current_plan, months_remaining, qualifying_pslf_payments_made (integer, federal only) }`
+- `loans` — list of `{ name, servicer, federal (bool), type (direct_sub | direct_unsub | grad_plus | parent_plus | perkins | ffel | private), balance_usd, rate_pct, current_plan, months_remaining, qualifying_pslf_payments_made (integer, federal only), disbursed_on_or_after_2026_07_01 (bool, federal only) }`
 - `agi_usd` — number; most recent adjusted gross income
 - `household_size` — integer
+- `dependents_claimed` — integer; dependents claimed on the tax return (RAP reduction)
+- `marginal_federal_rate_pct` — number; rate applied to a taxable forgiven balance (optional)
 - `state` — two-letter code
 - `filing_status` — `mfj` | `mfs` | `single` | `hoh`
 - `employer_type` — `government` | `501c3` | `other_nonprofit` | `for_profit`
@@ -76,21 +79,25 @@ description: Review federal and private student loans — repayment plan choice 
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
 | Loan details, AGI, household size, employer type | **Ask — no default** (NSLDS export / statements) | — |
-| Currently available repayment plans, IDR payment % and poverty-line multiple, forgiveness periods | Not in `md_facts` — look up on StudentAid.gov via `md_sources` for the working date; if unreachable, IDR math is not run and the figures are `[UNSOURCED]` | `[UNSOURCED]` |
+| RAP terms | 1%–10% of AGI by $10,000 band, −$50/month per dependent, $10/month minimum, forgiveness after 360 payments — statutory (P.L. 119-21; CRS IF13075); unpaid-interest and principal-match rules per StudentAid.gov | P.L. 119-21 |
+| Legacy plans still open (IBR / PAYE / ICR), their payment % and poverty-line multiple, forgiveness periods, transition deadlines; Tiered Standard term for the balance | Not in `md_facts` — verify current plan terms at StudentAid.gov via `md_sources` for the working date; if unreachable, that plan's math is not run and the figures are `[UNSOURCED]` | `[UNSOURCED]` |
+| Marginal rate on taxable forgiveness | **Ask — no default**; without it the forgiven balance is shown with "tax not estimated" and rule A2 is not applied | — |
 | Poverty guideline | `md_facts` → `federal_poverty_level_2026_48_states.household_size_to_fpl` (48 states + DC; AK / HI via `md_sources`) | `[HHS FPL 2026]` |
 | Income growth | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_inflation_rate` (flat real income) | `[ASSUMPTION]` |
-| Expected investment return (payoff vs invest) | `(1 + long_term_equity_real_return_rate)(1 + long_term_inflation_rate) − 1` from `md_facts` → `behavioral_assumptions_safe_defaults` | `[ASSUMPTION]` |
 | Student-loan interest deduction limit and phase-out | Not in `md_facts` — look up via `md_sources` (IRS Pub. 970), else `[UNSOURCED]` | `[UNSOURCED]` |
-| Tax treatment of IDR forgiveness in the forgiveness year | Not in `md_facts` — verify via `md_sources` for the working year | `[UNSOURCED]` |
+| Tax treatment of IDR / RAP forgiveness | Federally taxable for discharges in 2026 or later, except PSLF, Teacher Loan Forgiveness, death / disability (IRS Taxpayer Advocate Service, "What to know about student loan forgiveness and your taxes", 2026); state treatment via `md_sources` | IRS TAS 2026 |
 
 ### Calculation method
 
 > **Calculator:** `md_calc` → `loan_amortization` for every fixed-rate loan payment, balance and payoff time. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
 
 1. **Split** loans into federal and private; totals and balance-weighted average rate for each (2 decimals).
-2. **Standard 10-year** per federal loan: amortize `balance` over 120 months at `rate_pct/100/12`; total paid = payment × 120 (last payment adjusted to the cent).
-3. **IDR** (only with sourced plan parameters): `discretionary = max(0, agi_usd − multiple × FPL(household_size))`; `monthly = pct/100 × discretionary ÷ 12`, capped where the plan caps it; project 12-month steps with AGI grown by `income_growth_pct`; balance accrues interest at the weighted rate (unpaid-interest rules per the sourced plan); stop at payoff or at the plan's forgiveness month. Total paid = Σ payments; forgiven = balance at that month.
-4. **PSLF:** `remaining = 120 − qualifying_pslf_payments_made`; on track if `employer_type` ∈ {government, 501c3} and `years_expected_in_qualifying_employment × 12 ≥ remaining`. PSLF total paid = Σ IDR payments for `remaining` months.
+2. **Standard** per federal loan: `term` = 120 months if `disbursed_on_or_after_2026_07_01` = false; else the Tiered Standard term for the borrower's balance, sourced from StudentAid.gov (if not sourced, show 120 months tagged `[UNSOURCED]`). Amortize `balance` over `term` at `rate_pct/100/12`; total paid = payment × `term` (last payment adjusted to the cent).
+3. **Income-driven** — run the branch that applies to each loan; project 12-month steps with AGI grown by `income_growth_pct`; balance accrues interest at the weighted rate (unpaid-interest rules per the sourced plan); stop at payoff or at the plan's forgiveness month. Total paid = Σ payments; forgiven = balance at that month; `forgiveness_tax = forgiven × marginal_federal_rate_pct/100` when the forgiveness year is 2026 or later and the path is not PSLF, else 0.
+   - **RAP** (any eligible loan; the only branch when `disbursed_on_or_after_2026_07_01` = true; never `parent_plus`): `pct = 0` if `agi_usd ≤ 10,000`, else `min(10, ceil(agi_usd ÷ 10,000) − 1)`; `monthly = max(10, pct/100 × agi_usd ÷ 12 − 50 × dependents_claimed)`; forgiveness month = 360 qualifying payments.
+   - **Legacy IDR** (loans disbursed before July 1, 2026, only with sourced plan parameters): `discretionary = max(0, agi_usd − multiple × FPL(household_size))`; `monthly = pct/100 × discretionary ÷ 12`, capped where the plan caps it.
+   - `filing_status` = `mfs`: which spouse's income counts differs by plan — verify at StudentAid.gov and state the treatment used.
+4. **PSLF:** `remaining = 120 − qualifying_pslf_payments_made`; on track if the loan `type` ∈ {direct_sub, direct_unsub, grad_plus} (a Direct Loan) and `employer_type` ∈ {government, 501c3} and `years_expected_in_qualifying_employment × 12 ≥ remaining`. `ffel`, `perkins` and `parent_plus` loans → "not currently qualifying — consolidate into a Direct Consolidation Loan first". PSLF total paid = Σ income-driven payments (step 3) for `remaining` months.
 5. **Private refi** (if quote): new payment by amortization; total paid; interest saving vs the current path.
 6. **Payoff vs invest** for each loan: compare `rate_pct` with the thresholds in Decision table B.
 7. **Rounding:** compute in cents; report whole dollars; rates 2 decimals.
@@ -102,11 +109,11 @@ description: Review federal and private student loans — repayment plan choice 
 | # | Condition | Path |
 |---|---|---|
 | A1 | PSLF on track (step 4) | PSLF via the lowest-payment qualifying IDR plan; minimum payments only; annual employment certification |
-| A2 | IDR parameters sourced and IDR total paid ≤ 90% of standard 10-year total paid | IDR — name the plan |
+| A2 | Income-driven math run (step 3) and income-driven total paid + `forgiveness_tax` ≤ 90% of Standard total paid | Income-driven — name the plan (RAP or the legacy plan) |
 | A3 | No PSLF track, `income_stable` = true, private quote ≥ 1.00 pp below the federal weighted rate | Refinance quote is valid — present the protections lost (IDR, PSLF, deferment, death/disability discharge); user decides |
-| A4 | Otherwise | Standard 10-year (or the user's current plan if it pays off sooner) |
+| A4 | Otherwise | Standard (10-year, or Tiered Standard for loans disbursed on or after July 1, 2026) — or the user's current plan if it pays off sooner |
 
-**B. Extra cash** (for any loan not on a forgiveness path) — evaluate top to bottom.
+**B. Extra cash** (per loan) — evaluate top to bottom.
 
 | # | Condition | Extra cash goes to |
 |---|---|---|
@@ -115,7 +122,7 @@ description: Review federal and private student loans — repayment plan choice 
 | B3 | `rate_pct` ≤ 5.00 | Minimum payment; invest the surplus |
 | B4 | Otherwise (5–7%) | Split 50 / 50 between prepaying and investing |
 
-**C. Private loans** — rate ≥ 7.00 and a refi quote ≥ 1.00 pp lower → refinance; rate ≥ 7.00 without a better quote → prepay per B2; otherwise keep.
+**C. Private loans** — a refi quote ≥ 1.00 pp below the loan's rate → refinance (private-to-private loses no federal protection; confirm fees via Refinance Analysis); otherwise rate ≥ 7.00 → prepay per B2; otherwise keep.
 
 ### Output template
 
@@ -129,15 +136,15 @@ description: Review federal and private student loans — repayment plan choice 
 | **Private total** | | | | {weighted} | | |
 
 ## Recommended path
-**{PSLF / IDR ({plan}) / Standard 10-year / Refinance (private)}** — rule {A#}: {reason}.
+**{PSLF / Income-driven ({plan}) / Standard ({term}) / Refinance (private)}** — rule {A#}: {reason}.
 
 ## Projected total paid
-| Path | Monthly (first year) | Total paid | Forgiven | Payoff / forgiveness date |
-|---|---|---|---|---|
-| Standard 10-year | | | | |
-| IDR ({plan}) | {or "Not applicable — plan parameters not sourced"} | | | |
-| PSLF | {or "Not applicable — not on track"} | | | |
-| Private refi | {or "Not applicable — no quote"} | | | |
+| Path | Monthly (first year) | Total paid | Forgiven | Tax on forgiveness | Payoff / forgiveness date |
+|---|---|---|---|---|---|
+| Standard ({term} months) | | | | | |
+| Income-driven ({plan}) | {or "Not applicable — plan parameters not sourced"} | | | | |
+| PSLF | {or "Not applicable — not on track / not a Direct Loan"} | | | | |
+| Private refi | {or "Not applicable — no quote"} | | | | |
 
 ## Extra cash
 | Loan | Rate | Rule | Action |

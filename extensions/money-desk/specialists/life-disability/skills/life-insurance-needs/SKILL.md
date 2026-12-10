@@ -115,8 +115,8 @@ Evaluate top to bottom; the first match is the recommendation.
 |---|---|---|
 | 1 | A required input is missing | No recommendation — list the missing inputs |
 | 2 | `dependents_ages = none`, `mortgage_balance = 0`, `other_debt = 0`, `spouse_income ≥ annual_income` and `permanent_need_reason = none` | No income-replacement need; final expenses only (`max(0, final expenses − existing_coverage)`) |
-| 3 | Gap ≤ 0 | Existing coverage is sufficient; if group coverage is needed to reach it (step 8 gap > 0), recommend portable term for that gap |
-| 4 | `permanent_need_reason ≠ none` | Term for the gap at the step-7 length, **and** refer the permanent-need portion to a fee-only advisor / estate attorney |
+| 3 | `permanent_need_reason ≠ none` | Term for the gap at the step-7 length (no new term if Gap ≤ 0), **and** refer the permanent-need portion to a fee-only advisor / estate attorney |
+| 4 | Gap ≤ 0 | Existing coverage is sufficient; if group coverage is needed to reach it (step 8 gap > 0), recommend portable term for that gap |
 | 5 | Otherwise | Level term: face = recommended face, term = step-7 length |
 
 Smoker or `Below average` health does not change the face amount; it adds the note "expect rated premiums; re-quote after 12 months tobacco-free" (smoker).

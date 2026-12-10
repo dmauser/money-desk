@@ -37,7 +37,7 @@ The single most important rule. Park cash in a HYSA / money market / treasury MM
 5. **Inherited IRA rules** (the big one — non-spouses):
    - SECURE Act 10-year rule: account must be FULLY distributed by Dec 31 of the 10th year after death. RMDs required in years 1–9 if decedent was past RBD.
    - Spouse can roll into own IRA (treat as own) — best option for spouses.
-   - Eligible designated beneficiary (EDB) — spouse, minor child, disabled, chronically ill, sibling within 10 years — gets lifetime stretch.
+   - Eligible designated beneficiary (EDB) — spouse, the decedent's own minor child (until age 21, then the 10-year rule starts), disabled, chronically ill, or any individual not more than 10 years younger than the decedent — gets the life-expectancy stretch. A minor grandchild, niece or nephew is NOT an EDB.
    - Plan the 10-year distribution schedule to LEVEL taxable income (don't bunch in year 10).
 6. **Inherited Roth IRA** — also 10-year rule but distributions are tax-free; usually best to let it grow 9 years then take all in year 10.
 7. **Disclaimer election** — within **9 months of death**, beneficiary can disclaim ALL or part. Inheritance passes per the will/beneficiary form. Useful when: beneficiary doesn't need money, wants it to skip a generation, or has estate-tax-exposure issues. Once 9 months passes, gone forever.
@@ -97,7 +97,7 @@ The single most important rule. Park cash in a HYSA / money market / treasury MM
 
 - `date_of_death` — `YYYY-MM-DD`
 - `today` — `YYYY-MM-DD` (date of this run)
-- `relationship` — `spouse` | `minor_child` | `disabled` | `chronically_ill` | `not_more_than_10_years_younger` | `other_individual` | `estate_or_trust`
+- `relationship` — `spouse` | `minor_child_of_decedent` (the decedent's own child, under 21; any other minor is `other_individual`) | `disabled` | `chronically_ill` | `not_more_than_10_years_younger` | `other_individual` | `estate_or_trust`
 - `decedent_past_rbd` — boolean (decedent had reached their required beginning date)
 - `assets` — list of `{ category: cash | taxable_brokerage | traditional_ira_or_401k | roth_ira_or_401k | real_estate | business | life_insurance | collectibles, value_usd, cost_basis_usd?, received (bool) }`
 - `beneficiary_age` — integer
@@ -105,6 +105,7 @@ The single most important rule. Park cash in a HYSA / money market / treasury MM
 - `beneficiary_net_worth_usd` — number, BEFORE the inheritance
 - `debts` — list of `{ name, balance_usd, apr_pct }`
 - `probate_status` — `not_started` | `in_progress` | `closed`
+- `estate_value_usd` — number or null, the decedent's gross estate (from the executor; for the Form 706 / disclaimer test)
 - `decedent_state`, `beneficiary_state` — two-letter codes
 - `needs_the_money` — boolean (beneficiary has an expense the inheritance must cover within 12 months)
 
@@ -126,7 +127,7 @@ The single most important rule. Park cash in a HYSA / money market / treasury MM
 2. **Phase** = by days since death: 0–30 → Phase 1; 31–90 → Phase 2; 91–180 → Phase 3; 181–270 → Phase 4; > 270 → Phase 4 plus "disclaimer window closed" note. Present all phases; mark the current one.
 3. **Inventory** — one row per asset; `received = false` rows are excluded from every total and marked "promised / in probate".
 4. **10-year schedule** (traditional inherited IRA under the 10-year rule): for year k = 1…10, `withdrawal_k = max(RMD_k, balance_start_k / (11 − k))`, where `RMD_k` applies only if `decedent_past_rbd` (else 0); grow the remainder at the md_facts real return; year 10 empties the account. This equal-fraction method is the fixed default.
-5. **Inherited Roth** under the 10-year rule: $0 in years 1–9 and full balance in year 10, unless the Decision rules say otherwise.
+5. **Inherited Roth** under the 10-year rule: $0 in years 1–9 and full balance in year 10.
 6. **Sub-skills in this fixed order** (by phase): Phase 3 → Net Worth Snapshot → Retirement Projection → Investment Policy Statement → Asset Location Review (only if rule fires) → Tax-Loss Harvest Review → Emergency Fund Assessment. Phase 4 → Basics Checklist → Gifting Strategy (only if rule fires) → Charitable Giving Strategy → Coverage Gap Audit.
 7. **Debt order**: sort `debts` by `apr_pct` descending; apply the debt rules below to each.
 8. Rounding: compute in cents; report whole dollars; dates as `YYYY-MM-DD`.
@@ -139,15 +140,14 @@ Evaluate top to bottom; first match wins within each table.
 |---|---|---|
 | 1 | `relationship = spouse` and `beneficiary_age` < 59½ and `needs_the_money` | Keep as inherited IRA (penalty-free access); revisit at 59½ |
 | 2 | `relationship = spouse` | Treat as own / roll to own IRA |
-| 3 | `relationship` ∈ {minor_child, disabled, chronically_ill, not_more_than_10_years_younger} | Eligible designated beneficiary — life-expectancy stretch (minor child: until majority, then 10-year rule) |
+| 3 | `relationship` ∈ {minor_child_of_decedent, disabled, chronically_ill, not_more_than_10_years_younger} | Eligible designated beneficiary — life-expectancy stretch (decedent's minor child: until age 21, then the 10-year rule) |
 | 4 | `relationship = estate_or_trust` | Route to estate attorney — payout depends on trust terms |
 | 5 | Otherwise | 10-year rule, equal-fraction schedule (step 4) |
 
 | # | Immediate posture | Recommendation |
 |---|---|---|
 | 1 | Days since death ≤ 30 | Park all cash in an FDIC-insured HYSA / Treasury MMF; no other moves |
-| 2 | `today` < disclaimer deadline and (`needs_the_money = false` or estate value ≥ `lifetime_exemption_per_individual`) | Evaluate a qualified disclaimer with the estate attorney before accepting any asset |
-| 3 | Otherwise | Proceed with the current phase's sub-skills |
+| 2 | Otherwise | Proceed with the current phase's sub-skills |
 
 | # | Each debt (evaluate per debt) | Recommendation |
 |---|---|---|
@@ -160,7 +160,8 @@ Evaluate top to bottom; first match wins within each table.
 | 1 | `beneficiary_net_worth_usd` + inheritance ≥ 50% of `lifetime_exemption_per_individual` | Gifting Strategy (Estate & Legacy) |
 | 2 | Share of taxable / tax-deferred / Roth shifted by ≥ 10 percentage points | Asset Location Review (Investing Advisor) |
 | 3 | `beneficiary_net_worth_usd` + inheritance > $1,000,000 | Fee-only fiduciary CFP; umbrella liability ≥ net worth |
-| 4 | Otherwise | No extra hand-offs |
+| 4 | `today` < disclaimer deadline and (`needs_the_money = false` or `estate_value_usd` ≥ `lifetime_exemption_per_individual`) | Disclaimer flag — raise a qualified disclaimer with the estate attorney before accepting (using or retitling) any asset you might disclaim; the phase's sub-skills still proceed |
+| 5 | Otherwise | No extra hand-offs |
 
 ### Output template
 

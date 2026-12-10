@@ -10,6 +10,7 @@
 //                          AND create skills/<id-with-hyphens>/SKILL.md.
 
 import { readFile, writeFile, mkdir, copyFile, stat } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve, relative, basename } from "node:path";
@@ -53,6 +54,8 @@ export const CITATION_CONVENTIONS = [
     "Intake first: before running any skill, call `md_intake({ skill: \"<tool-or-friendly-name>\" })` to get the required inputs list. For any missing input, STOP and ask the user in plain language — grouping related questions into one message — instead of inventing values or using [ASSUMPTION:] for personal facts.",
     "",
     "Always call `md_facts` BEFORE marking a contribution limit, tax bracket, IRMAA bracket, FPL number, FAFSA threshold, conforming-loan limit, Section 121 exclusion, FEIE, or annual-gift-exclusion as [UNSOURCED]. If the fact is in `md_facts`, cite it instead.",
+    "",
+    "Tax year: `md_facts` and `md_calc` use the current calendar year's table unless you pass `tax_year`. Pass the year the question is about — last year for a return being prepared, next year for withholding / contribution / Medicare planning — and say in the answer which tax year the figures are for. A `null` value means that year's figure is not published yet: never substitute another year's number.",
     "",
     "Always call `md_preferences` BEFORE quoting a deposit-product / cash / HYSA / MMA / CD / money-market / T-bill rate, OR before recommending a source for those products. The YAML config there encodes the persisted source defaults (currently DepositAccounts.com for deposit products, fund-issuer pages for MMFs, TreasuryDirect for T-bills) and overrides any source you might otherwise default to.",
     "",
@@ -945,13 +948,83 @@ function routeQuery(query) {
 
 // ── Facts table (curated reference data, served by md_facts) ───────────
 
-let _factsCache = null;
-async function loadFacts() {
-    if (_factsCache) return _factsCache;
-    const path = join(DATA_DIR, "facts-2026.json");
-    const raw = await readFile(path, "utf8");
-    _factsCache = JSON.parse(raw);
-    return _factsCache;
+// One file per tax year: `data/facts-<YYYY>.json`. Skills and calculators
+// name topics by their 2026 keys (`income_tax_brackets_mfj_2026`, …). A later
+// year's file names its topics for its own year; `loadFacts` maps them back to
+// those canonical names, so one set of references works for every year.
+
+const _factsCache = new Map();
+let _factsYears = null;
+
+export function factsYears() {
+    if (!_factsYears) {
+        _factsYears = readdirSync(DATA_DIR)
+            .map((f) => /^facts-(\d{4})\.json$/.exec(f))
+            .filter(Boolean)
+            .map((m) => Number(m[1]))
+            .sort((a, b) => a - b);
+    }
+    return _factsYears;
+}
+
+export function canonicalFactsTopic(topic, year) {
+    if (year === 2026 || topic.startsWith("_")) return topic;
+    const span = `${year}_${String((year + 1) % 100).padStart(2, "0")}`;
+    return topic.replace(span, "2026_27").replace(String(year), "2026");
+}
+
+// The year served when the caller names none: the current calendar year if it
+// is bundled, else the newest bundled year before it, else the oldest.
+export function defaultFactsYear(today = new Date()) {
+    const years = factsYears();
+    const y = today.getFullYear();
+    if (years.includes(y)) return y;
+    return years.filter((v) => v < y).pop() ?? years[0];
+}
+
+export class FactsYearError extends Error {}
+
+export async function loadFacts(taxYear, today = new Date()) {
+    const years = factsYears();
+    const year = taxYear === undefined || taxYear === null || taxYear === "" ? defaultFactsYear(today) : Number(taxYear);
+    if (!years.includes(year)) throw new FactsYearError(`No facts table is bundled for tax year ${taxYear}. Bundled years: ${years.join(", ")}.`);
+    if (_factsCache.has(year)) return _factsCache.get(year);
+    const raw = JSON.parse(await readFile(join(DATA_DIR, `facts-${year}.json`), "utf8"));
+    const facts = { _topic_names: {} };
+    for (const [key, value] of Object.entries(raw)) {
+        const canonical = canonicalFactsTopic(key, year);
+        facts[canonical] = value;
+        if (!key.startsWith("_")) facts._topic_names[canonical] = key;
+    }
+    _factsCache.set(year, facts);
+    return facts;
+}
+
+// Lines that tell the model which year it is looking at and when to ask for
+// another one. `today` is injectable so tests are deterministic.
+export function factsYearNotes(facts, today = new Date()) {
+    const years = factsYears();
+    const year = facts._meta.tax_year;
+    const now = today.getFullYear();
+    const notes = [];
+    const others = years.filter((y) => y !== year);
+    if (others.length) notes.push(`Other bundled years: ${others.join(", ")} — pass \`tax_year\` to \`md_facts\` / \`md_calc\` to use one.`);
+    if (now > years[years.length - 1]) {
+        notes.push(`⚠️ **No table is bundled for ${now}.** These are ${year} figures. Look up the ${now} amounts from the IRS / SSA / CMS release (via \`md_sources\`) and tag anything you cannot confirm \`[UNSOURCED]\`.`);
+    } else if (year === now && today.getMonth() <= 3 && years.includes(now - 1)) {
+        notes.push(`Preparing or reviewing a **${now - 1} return**? Call again with \`tax_year: ${now - 1}\` — these ${now} figures are for this year's planning.`);
+    } else if (year === now && today.getMonth() >= 9 && years.includes(now + 1)) {
+        notes.push(`Planning for **${now + 1}** (withholding, contributions, Medicare premiums, open enrollment)? Call again with \`tax_year: ${now + 1}\`.`);
+    } else if (year !== now) {
+        notes.push(`These are **${year}** figures; today is in ${now}. Use them only for a ${year} question.`);
+    }
+    return notes;
+}
+
+// Keys in this topic whose value for the year is not published yet.
+function unpublishedIn(facts, canonicalTopic) {
+    const actual = facts._topic_names[canonicalTopic] ?? canonicalTopic;
+    return Object.entries(facts._meta.not_yet_published ?? {}).filter(([k]) => k.startsWith(`${actual}.`));
 }
 
 // ── User preferences (persisted config, served by md_preferences) ──────
@@ -1141,12 +1214,26 @@ export async function getReportQuality(full = false) {
     ].join("\n");
 }
 
-export async function listFactsTopics() {    const facts = await loadFacts();
+export async function listFactsTopics(taxYear) {
+    const facts = await loadFacts(taxYear);
     return Object.keys(facts).filter((k) => !k.startsWith("_"));
 }
 
-export async function getFactsTopic(topic) {
-    const facts = await loadFacts();
+export async function getFactsTopic(topic, taxYear, today = new Date()) {
+    let facts;
+    try {
+        facts = await loadFacts(taxYear, today);
+    } catch (err) {
+        if (err instanceof FactsYearError) return `${err.message} Look the figure up via \`md_sources\` and tag it \`[UNSOURCED]\` if you cannot confirm it.`;
+        throw err;
+    }
+    const year = facts._meta.tax_year;
+    const yearNotes = factsYearNotes(facts, today);
+    // Accept the topic under its canonical (2026) name or under this year's own name.
+    if (topic && !Object.prototype.hasOwnProperty.call(facts, topic)) {
+        const canonical = canonicalFactsTopic(topic, year);
+        if (Object.prototype.hasOwnProperty.call(facts, canonical)) topic = canonical;
+    }
     if (!topic) {
         const topics = Object.keys(facts).filter((k) => !k.startsWith("_"));
         return [
@@ -1154,6 +1241,8 @@ export async function getFactsTopic(topic) {
             "",
             `Tax year: **${facts._meta.tax_year}**  ·  last verified: **${facts._meta.last_verified}**`,
             "",
+            ...yearNotes,
+            ...(yearNotes.length ? [""] : []),
             facts._meta.scope,
             "",
             facts._meta.disclaimer,
@@ -1164,20 +1253,30 @@ export async function getFactsTopic(topic) {
             "|-----------|---------|",
             ...topics.map((t) => `| \`${t}\` | \`[${facts[t]._label || t}]\` |`),
             "",
-            "Call \`md_facts({ topic: \"<topic>\" })\` to retrieve one. **Cite figures using the friendly label** (right column), e.g. `[IRS 2026 limits]` — never the raw \`md_facts\` or topic-key form.",
+            "Call \`md_facts({ topic: \"<topic>\" })\` to retrieve one. **Cite figures using the friendly label** (right column) — never the raw \`md_facts\` or topic-key form. Topic keys keep their 2026 names for every year; the label shows the year the figures belong to.",
         ].join("\n");
     }
-    if (!Object.prototype.hasOwnProperty.call(facts, topic)) {
+    if (!Object.prototype.hasOwnProperty.call(facts, topic) || topic.startsWith("_")) {
         const topics = Object.keys(facts).filter((k) => !k.startsWith("_"));
         return `Unknown facts topic: \`${topic}\`. Available: ${topics.join(", ")}`;
     }
     const block = facts[topic];
     const label = block._label || topic;
+    const unpublished = unpublishedIn(facts, topic);
     return [
-        `# md_facts: ${topic}`,
+        `# md_facts: ${topic}${year === 2026 ? "" : ` — tax year ${year}`}`,
         "",
         `**Cite as:** \`[${label}]\`  ·  **Tax year:** ${facts._meta.tax_year}  ·  **Last verified:** ${facts._meta.last_verified}`,
         "",
+        ...yearNotes,
+        ...(yearNotes.length ? [""] : []),
+        ...(unpublished.length
+            ? [
+                  `**Not yet published for ${year}** (value is \`null\` — do not substitute last year's number; look it up or tag \`[UNSOURCED]\`):`,
+                  ...unpublished.map(([k, why]) => `- \`${k.split(".").slice(1).join(".")}\` — ${why}`),
+                  "",
+              ]
+            : []),
         `**Source:** ${block._source || "(none provided)"}`,
         block._url ? `**URL:** ${block._url}` : "",
         "",
@@ -1185,7 +1284,7 @@ export async function getFactsTopic(topic) {
         JSON.stringify(block, null, 2),
         "\`\`\`",
         "",
-        `When citing figures from this block in your answer, use the friendly label \`[${label}]\` — never the raw \`md_facts\` or \`${topic}\` form. Re-verify against the primary source before any irreversible decision.`,
+        `When citing figures from this block in your answer, use the friendly label \`[${label}]\` — never the raw \`md_facts\` or \`${topic}\` form. If a skill's text shows this label with a different year, use the one above. Re-verify against the primary source before any irreversible decision.`,
     ].join("\n");
 }
 
@@ -1701,33 +1800,35 @@ function buildTools() {
                 properties: {
                     calculator: { type: "string", enum: Object.keys(CALCULATORS), description: "Which calculator to run. Omit to list calculators and their params." },
                     params: { type: "object", description: "Inputs for the calculator (USD numbers, percents as 6.5 = 6.5%, dates as YYYY-MM)." },
+                    tax_year: { type: "integer", description: "Tax year whose brackets, limits and thresholds to use. Omit for the current year's table. The result states the year used." },
                 },
             },
             skipPermission: true,
             handler: async (args = {}) => {
                 if (!args.calculator) return listCalculators();
                 try {
-                    return runCalculator(args.calculator, args.params, await loadFacts());
+                    return runCalculator(args.calculator, args.params, await loadFacts(args.tax_year));
                 } catch (err) {
-                    if (err instanceof CalcError) return { resultType: "failure", textResultForLlm: `md_calc: ${err.message}` };
+                    if (err instanceof CalcError || err instanceof FactsYearError) return { resultType: "failure", textResultForLlm: `md_calc: ${err.message}` };
                     throw err;
                 }
             },
         },
         {
             name: "md_facts",
-            description: "Money Desk bundled 2026 reference data for US federal personal finance: IRS contribution limits, tax brackets, LTCG / NIIT / AMT thresholds, Social Security values, Medicare premiums + IRMAA, estate & gift exemptions, QBI, FAFSA, mortgage / real-estate limits, FPL, expat (FEIE / FBAR / FATCA / PFIC), and modeling defaults. Call this BEFORE marking any limit, bracket, threshold, or fixed dollar amount as [UNSOURCED]. Pass `topic` for a specific block; omit to list topics. The output shows the friendly citation label to use (e.g. [IRS 2026 limits]).",
+            description: "Money Desk bundled reference data, one table per tax year, for US federal personal finance: IRS contribution limits, tax brackets, LTCG / NIIT / AMT thresholds, Social Security values, Medicare premiums + IRMAA, estate & gift exemptions, QBI, FAFSA, mortgage / real-estate limits, FPL, expat (FEIE / FBAR / FATCA / PFIC), and modeling defaults. Call this BEFORE marking any limit, bracket, threshold, or fixed dollar amount as [UNSOURCED]. Pass `topic` for a specific block; omit to list topics. Pass `tax_year` for a year other than the current one (e.g. last year's return, or next year's planning). The output states the tax year and the friendly citation label to use (e.g. [IRS 2026 limits]).",
             parameters: {
                 type: "object",
                 properties: {
                     topic: {
                         type: "string",
-                        description: "Optional topic key (e.g. 'irs_contribution_limits', 'medicare_2026', 'expat_quick_reference_2026'). Omit to list all available topics.",
+                        description: "Optional topic key (e.g. 'irs_contribution_limits', 'medicare_2026', 'expat_quick_reference_2026'). Topic keys keep their 2026 names for every year. Omit to list all available topics.",
                     },
+                    tax_year: { type: "integer", description: "Tax year of the table to read. Omit for the current calendar year." },
                 },
             },
             skipPermission: true,
-            handler: async (args = {}) => getFactsTopic(args.topic),
+            handler: async (args = {}) => getFactsTopic(args.topic, args.tax_year),
         },
         {
             name: "md_report_quality",

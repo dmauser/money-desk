@@ -29,7 +29,7 @@ description: Audit Schedule C (or S-corp) business deductions for completeness a
    - **Line 11 Contract labor** — issue 1099-NEC at or above the current-year filing threshold (not in md_facts — verify via `md_sources`) to non-employee contractors.
    - **Line 13 Depreciation / Section 179** — equipment >$2,500 typically depreciated; Sec 179 expensing up to `mortgage_and_real_estate_2026.section_179_expensing_limit` (phase-out from `section_179_phaseout_start`); bonus depreciation per `bonus_depreciation_rate_2026` — verify via `md_sources`, legislation may have changed it.
    - **Line 14 Employee benefits** — only if employees; not the owner's solo health.
-   - **Line 15 Insurance (non-health)** — liability, E&O, malpractice, business property. Health insurance is separate (line 29 Sch 1).
+   - **Line 15 Insurance (non-health)** — liability, E&O, malpractice, business property. Health insurance is separate (Sch 1 line 17).
    - **Line 16 Interest** — business loan, business credit card interest. Personal-card interest only deductible if business-only card.
    - **Line 17 Legal & professional** — CPA fees, attorney for business matters, registered agent.
    - **Line 18 Office expense** — supplies, postage.
@@ -93,6 +93,7 @@ Markdown report `./money-desk/self-employed-planner/deductions-<YYYYMMDD>.md`:
 - `vehicle` — `{ business_miles, total_miles, actual_costs_annual_usd, depreciation_annual_usd?, actual_method_used_before (bool), household_vehicle_count }`; optional
 - `se_health_premiums_usd` — number; `subsidized_employer_plan_eligible` — bool
 - `se_retirement_contrib_usd`, `hsa_contrib_usd` — numbers; default 0
+- `w2_ss_wages_usd` — number; the owner's other W-2 Social Security wages this year (box 3); default 0
 - `taxable_income_before_qbi_usd` — number; `net_capital_gain_usd` — number, default 0
 - `w2_wages_paid_usd`, `ubia_usd` — numbers; default 0 (QBI limitation inputs)
 - `federal_marginal_rate_pct`, `state_marginal_rate_pct` — numbers; optional overrides
@@ -109,12 +110,14 @@ Markdown report `./money-desk/self-employed-planner/deductions-<YYYYMMDD>.md`:
 | QBI rate and thresholds | `md_facts` → `qbi_section_199a_2026.deduction_rate`, `phase_in_start_mfj` / `phase_in_end_mfj` / `phase_in_start_single` / `phase_in_end_single` (single values for single/HoH/MFS) | `[IRS QBI 2026]` |
 | 1099-NEC filing threshold | Not in md_facts — look up via `md_sources`, else tag `[UNSOURCED]` | `[UNSOURCED]` |
 | SS wage base and rates | `md_facts` → `social_security_2026.wage_base`, `fica_employee_rate`, `medicare_employee_rate` | `[SSA 2026]` |
-| Federal marginal rate | MFJ: bracket containing `taxable_income_before_qbi_usd` from `md_facts` → `income_tax_brackets_mfj_2026.brackets`; other statuses: `md_sources`, else `[UNSOURCED]` | `[IRS 2026 brackets]` |
+| Federal marginal rate | MFJ: bracket containing `taxable_income_before_qbi_usd` from `md_facts` → `income_tax_brackets_mfj_2026.brackets`; other statuses: `.brackets_single` / `.brackets_hoh` / `.brackets_mfs` | `[IRS 2026 brackets]` |
 | State marginal rate | **Ask — no default** | `[USER-PROVIDED]` |
 | Simplified home-office rate | $5/sq ft, max 300 sq ft (IRS, this skill) | — |
 | Meals | 50% deductible (this skill) | — |
 
 ### Calculation method
+
+> **Calculator:** `md_calc` → `federal_income_tax` for ordinary tax, marginal rate and bracket headroom. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
 
 Compute in cents; report whole dollars. md_facts rates are decimals.
 
@@ -122,13 +125,13 @@ Compute in cents; report whole dollars. md_facts rates are decimals.
 2. **Home office** (only if `exclusive_use`): `simplified = 5 × min(office_sqft, 300)`; `regular = (office_sqft / home_sqft) × home_costs_annual_usd + depreciation_annual_usd`. Method = regular if `regular > simplified`, else simplified (tie → simplified). If regular, note depreciation recapture on sale.
 3. **Vehicle:** `bu = business_miles / total_miles`. `actual = bu × actual_costs_annual_usd + depreciation_annual_usd × bu`. `standard = business_miles × mileage_rate` (if sourced). If `actual_method_used_before`, method = actual (no switch back). Else method = the larger (tie → standard).
 4. **Net profit** `p = gross_revenue_usd − Σ allowed lines − home office`.
-5. **Above-the-line:** half SE tax (`se_tax` per the Quarterly Estimated Taxes formula: `b = p × 0.9235`, SS on `min(b, wage_base)`, Medicare on `b`); SEHI = `min(se_health_premiums_usd, p − half_se − se_retirement_contrib_usd)` and 0 if `subsidized_employer_plan_eligible`; SE retirement and HSA as supplied.
+5. **Above-the-line:** half SE tax (`se_tax` per the Quarterly Estimated Taxes formula: `b = p × 0.9235`, SS on `min(b, max(0, wage_base − w2_ss_wages_usd))`, Medicare on `b`; if `entity = s_corp` there is no SE tax — `se_tax = half_se = 0`); SEHI = `min(se_health_premiums_usd, p − half_se − se_retirement_contrib_usd)` and 0 if `subsidized_employer_plan_eligible`; SE retirement and HSA as supplied.
 6. **QBI** `q = p − half_se − sehi − se_retirement_contrib_usd`; `ti = taxable_income_before_qbi_usd`; `start`, `end` = thresholds for the filing status; `pct = deduction_rate`; `wage_limit = max(0.50 × W, 0.25 × W + 0.025 × U)` with `W = w2_wages_paid_usd`, `U = ubia_usd`.
    - `ti ≤ start`: `ded = pct × q`.
    - `start < ti < end`: `f = (ti − start) / (end − start)`. If SSTB, scale `q`, `W`, `U` by `(1 − f)` first. `tent = pct × q`; `excess = max(0, tent − wage_limit)`; `ded = tent − excess × f`.
    - `ti ≥ end`: SSTB → `ded = 0`; non-SSTB → `ded = min(pct × q, wage_limit)`.
    - Final cap: `ded = min(ded, pct × max(0, ti − net_capital_gain_usd))`; floor 0.
-7. **Tax value** of each positive delta = `delta × (m_ord + s) + delta × se_rate`, where `se_rate = 0.9235 × 2 × (fica_employee_rate + medicare_employee_rate)` if `b < wage_base`, else `0.9235 × 2 × medicare_employee_rate`. Rank missed deductions by tax value descending → tie: lower Schedule C line number.
+7. **Tax value** of each positive delta = `delta × (m_ord + s) + delta × se_rate`, where `se_rate = 0.9235 × 2 × (fica_employee_rate + medicare_employee_rate)` if `b < max(0, wage_base − w2_ss_wages_usd)`, else `0.9235 × 2 × medicare_employee_rate`; `se_rate = 0` if `entity = s_corp`. Rank missed deductions by tax value descending → tie: lower Schedule C line number.
 8. **Risk flags** (fixed list, fixed severity): (H1) vehicle `bu = 1.0` and `household_vehicle_count = 1` — High; (H2) home office claimed and `exclusive_use = false` — High; (M1) meals allowed above 50% — Medium; (M2) `family_on_payroll_without_timesheets` — Medium.
 
 ### Decision rules

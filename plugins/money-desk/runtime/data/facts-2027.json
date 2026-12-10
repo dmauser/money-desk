@@ -1,0 +1,582 @@
+{
+  "_meta": {
+    "tax_year": 2027,
+    "last_verified": "2026-12-09",
+    "scope": "US federal only — state-specific rules and US-resident filing assumed unless noted.",
+    "disclaimer": "Curated reference data. Always re-verify against the cited primary source before citing in client output, and prefer the user's actual plan/account documents when available.",
+    "units": "Dollar amounts are USD numbers. Keys ending in `_rate` (and `rate` fields inside bracket tables) are fractions: 0.06 means 6%. Skill inputs named `_pct` are percents (6 = 6%), so multiply a `_rate` by 100 before using it as a `_pct`.",
+    "not_yet_published": {
+      "social_security_2027.max_benefit_at_fra": "SSA 2027 COLA fact sheet could not be opened; not confirmed in a primary document.",
+      "fafsa_and_education_2027_28.pell_grant_max_annual": "2027-28 Pell maximum is announced in early 2027.",
+      "expat_quick_reference_2027.foreign_housing_limitation_default_2026": "The 2027 foreign housing notice was not located.",
+      "federal_poverty_level_2027_48_states.household_size_to_fpl": "HHS publishes the 2027 poverty guidelines in January 2027."
+    }
+  },
+  "irs_contribution_limits": {
+    "_source": "IRS Notice 2026-66 (2027 retirement-plan cost-of-living adjustments); IRS Rev. Proc. 2026-24 (2027 HSA / HDHP amounts); IRS Rev. Proc. 2026-35 (health FSA).",
+    "_url": "https://www.irs.gov/pub/irs-drop/n-26-66.pdf",
+    "401k_employee_deferral": 25500,
+    "401k_employee_deferral_catchup_age_50_plus": 8500,
+    "401k_employee_deferral_catchup_age_60_to_63_secure_2_0": 11750,
+    "catchup_roth_required_prior_year_fica_wages_over": 155000,
+    "401k_total_415c_limit_employee_plus_employer": 75000,
+    "403b_employee_deferral": 25500,
+    "457b_employee_deferral_governmental": 25500,
+    "ira_traditional_or_roth": 7500,
+    "ira_catchup_age_50_plus": 1100,
+    "sep_ira_employer_max": 75000,
+    "sep_ira_compensation_cap": 375000,
+    "simple_ira_employee_deferral": 17500,
+    "simple_ira_employee_deferral_higher_limit_plans": 19100,
+    "simple_ira_catchup_age_50_plus": 4000,
+    "simple_ira_catchup_age_50_plus_higher_limit_plans": 3850,
+    "simple_ira_catchup_age_60_to_63": 5250,
+    "hsa_self_only": 4500,
+    "hsa_family": 9000,
+    "hsa_catchup_age_55_plus": 1000,
+    "fsa_healthcare": 3500,
+    "fsa_dependent_care_married_or_single": 7500,
+    "_notes": "2027 amounts from IRS Notice 2026-66 and Rev. Proc. 2026-24 / 2026-35. Dependent-care FSA ($7,500) and the HSA catch-up ($1,000) are fixed by statute. SIMPLE catch-up: $4,000 general, $3,850 for the higher-limit plans of IRC §408(p)(2)(E). Exchange bronze and catastrophic plans are HSA-compatible (OBBBA; IRS Notice 2026-5).",
+    "_label": "IRS 2027 limits",
+    "fsa_dependent_care_married_filing_separately": 3750,
+    "hdhp_min_deductible_self_only": 1750,
+    "hdhp_min_deductible_family": 3500,
+    "hdhp_out_of_pocket_max_self_only": 8700,
+    "hdhp_out_of_pocket_max_family": 17400
+  },
+  "income_tax_brackets_mfj_2027": {
+    "_source": "IRS Rev. Proc. 2026-35 (2027 inflation adjustments).",
+    "_url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+    "standard_deduction_mfj": 33200,
+    "standard_deduction_single": 16600,
+    "standard_deduction_hoh": 24925,
+    "standard_deduction_mfs": 16600,
+    "additional_standard_deduction_age_65_or_blind_mfj_per_qualifier": 1700,
+    "additional_standard_deduction_age_65_or_blind_unmarried": 2100,
+    "senior_deduction_per_person_age_65_plus": 6000,
+    "senior_deduction_phaseout_start_mfj": 150000,
+    "senior_deduction_phaseout_start_other": 75000,
+    "senior_deduction_phaseout_rate": 0.06,
+    "charitable_itemized_floor_rate_of_agi": 0.005,
+    "charitable_non_itemizer_cash_deduction_mfj": 2000,
+    "charitable_non_itemizer_cash_deduction_other": 1000,
+    "itemized_deduction_value_cap_rate_top_bracket": 0.35,
+    "qualified_tips_deduction_max": 25000,
+    "qualified_overtime_deduction_max_mfj": 25000,
+    "qualified_overtime_deduction_max_other": 12500,
+    "tips_overtime_phaseout_start_mfj": 300000,
+    "tips_overtime_phaseout_start_other": 150000,
+    "tips_overtime_phaseout_per_1000_over": 100,
+    "car_loan_interest_deduction_max": 10000,
+    "car_loan_interest_phaseout_start_mfj": 200000,
+    "car_loan_interest_phaseout_start_other": 100000,
+    "car_loan_interest_phaseout_per_1000_over": 200,
+    "brackets": [
+      {
+        "rate": 0.1,
+        "min": 0,
+        "max": 25600
+      },
+      {
+        "rate": 0.12,
+        "min": 25600,
+        "max": 104050
+      },
+      {
+        "rate": 0.22,
+        "min": 104050,
+        "max": 218250
+      },
+      {
+        "rate": 0.24,
+        "min": 218250,
+        "max": 416650
+      },
+      {
+        "rate": 0.32,
+        "min": 416650,
+        "max": 529100
+      },
+      {
+        "rate": 0.35,
+        "min": 529100,
+        "max": 793650
+      },
+      {
+        "rate": 0.37,
+        "min": 793650,
+        "max": null
+      }
+    ],
+    "ltcg_qualified_dividend_brackets_mfj": [
+      {
+        "rate": 0,
+        "max": 102100
+      },
+      {
+        "rate": 0.15,
+        "max": 633600
+      },
+      {
+        "rate": 0.2,
+        "max": null
+      }
+    ],
+    "niit_threshold_mfj": 250000,
+    "niit_threshold_single": 200000,
+    "niit_threshold_mfs": 125000,
+    "amt_exemption_mfj": 144700,
+    "amt_exemption_single": 93000,
+    "_label": "IRS 2027 brackets",
+    "brackets_single": [
+      {
+        "rate": 0.1,
+        "min": 0,
+        "max": 12800
+      },
+      {
+        "rate": 0.12,
+        "min": 12800,
+        "max": 52025
+      },
+      {
+        "rate": 0.22,
+        "min": 52025,
+        "max": 109125
+      },
+      {
+        "rate": 0.24,
+        "min": 109125,
+        "max": 208325
+      },
+      {
+        "rate": 0.32,
+        "min": 208325,
+        "max": 264550
+      },
+      {
+        "rate": 0.35,
+        "min": 264550,
+        "max": 661375
+      },
+      {
+        "rate": 0.37,
+        "min": 661375,
+        "max": null
+      }
+    ],
+    "brackets_hoh": [
+      {
+        "rate": 0.1,
+        "min": 0,
+        "max": 18250
+      },
+      {
+        "rate": 0.12,
+        "min": 18250,
+        "max": 69650
+      },
+      {
+        "rate": 0.22,
+        "min": 69650,
+        "max": 109100
+      },
+      {
+        "rate": 0.24,
+        "min": 109100,
+        "max": 208300
+      },
+      {
+        "rate": 0.32,
+        "min": 208300,
+        "max": 264550
+      },
+      {
+        "rate": 0.35,
+        "min": 264550,
+        "max": 661350
+      },
+      {
+        "rate": 0.37,
+        "min": 661350,
+        "max": null
+      }
+    ],
+    "brackets_mfs": [
+      {
+        "rate": 0.1,
+        "min": 0,
+        "max": 12800
+      },
+      {
+        "rate": 0.12,
+        "min": 12800,
+        "max": 52025
+      },
+      {
+        "rate": 0.22,
+        "min": 52025,
+        "max": 109125
+      },
+      {
+        "rate": 0.24,
+        "min": 109125,
+        "max": 208325
+      },
+      {
+        "rate": 0.32,
+        "min": 208325,
+        "max": 264550
+      },
+      {
+        "rate": 0.35,
+        "min": 264550,
+        "max": 396825
+      },
+      {
+        "rate": 0.37,
+        "min": 396825,
+        "max": null
+      }
+    ],
+    "ltcg_qualified_dividend_brackets_single": [
+      {
+        "rate": 0,
+        "max": 51050
+      },
+      {
+        "rate": 0.15,
+        "max": 563200
+      },
+      {
+        "rate": 0.2,
+        "max": null
+      }
+    ],
+    "ltcg_qualified_dividend_brackets_hoh": [
+      {
+        "rate": 0,
+        "max": 68350
+      },
+      {
+        "rate": 0.15,
+        "max": 598400
+      },
+      {
+        "rate": 0.2,
+        "max": null
+      }
+    ],
+    "ltcg_qualified_dividend_brackets_mfs": [
+      {
+        "rate": 0,
+        "max": 51050
+      },
+      {
+        "rate": 0.15,
+        "max": 316800
+      },
+      {
+        "rate": 0.2,
+        "max": null
+      }
+    ],
+    "_notes": "Ordinary brackets for all four filing statuses from Rev. Proc. 2026-35. NIIT thresholds are statutory and not indexed. The senior, tips, overtime and car-loan-interest deductions run 2025–2028 at statutory amounts."
+  },
+  "social_security_2027": {
+    "_source": "SSA cost-of-living notice for 2027, Federal Register 2026-21796.",
+    "_url": "https://public-inspection.federalregister.gov/2026-21796.pdf",
+    "wage_base": 192300,
+    "fica_employee_rate": 0.062,
+    "medicare_employee_rate": 0.0145,
+    "additional_medicare_rate_above_threshold_mfj_250k": 0.009,
+    "full_retirement_age_born_1960_or_later": 67,
+    "earnings_test_limit_under_fra": 25560,
+    "earnings_test_limit_year_of_fra": 67920,
+    "max_benefit_at_fra": null,
+    "cola_for_year": 0.036,
+    "_label": "SSA 2027"
+  },
+  "medicare_2027": {
+    "_source": "CMS fact sheet \"2027 Medicare Parts A & B Premiums and Deductibles\" (Nov 17, 2026); CMS Part D 2027 national average monthly bid amount fact sheet (Jul 28, 2026).",
+    "_url": "https://www.cms.gov/newsroom/fact-sheets/2027-medicare-parts-b-premiums-deductibles",
+    "part_b_base_premium_monthly": 209.4,
+    "part_b_deductible_annual": 292,
+    "part_a_deductible_per_benefit_period": 1776,
+    "part_d_base_beneficiary_premium_monthly": 41.33,
+    "irmaa_lookback_years": 2,
+    "irmaa_brackets_mfj_part_b_total_monthly": [
+      {
+        "magi_max": 224000,
+        "part_b_total": 209.4
+      },
+      {
+        "magi_max": 282000,
+        "part_b_total": 293.1
+      },
+      {
+        "magi_max": 354000,
+        "part_b_total": 418.8
+      },
+      {
+        "magi_max": 424000,
+        "part_b_total": 544.4
+      },
+      {
+        "magi_max": 750000,
+        "part_b_total": 670
+      },
+      {
+        "magi_max": null,
+        "part_b_total": 711.8
+      }
+    ],
+    "irmaa_brackets_single_part_b_total_monthly": [
+      {
+        "magi_max": 112000,
+        "part_b_total": 209.4
+      },
+      {
+        "magi_max": 141000,
+        "part_b_total": 293.1
+      },
+      {
+        "magi_max": 177000,
+        "part_b_total": 418.8
+      },
+      {
+        "magi_max": 212000,
+        "part_b_total": 544.4
+      },
+      {
+        "magi_max": 500000,
+        "part_b_total": 670
+      },
+      {
+        "magi_max": null,
+        "part_b_total": 711.8
+      }
+    ],
+    "_label": "CMS Medicare 2027",
+    "irmaa_part_d_monthly_adjustment_by_tier": [
+      0,
+      15.4,
+      39.7,
+      64,
+      88.3,
+      96.4
+    ],
+    "_notes": "IRMAA tiers share the MAGI breakpoints above (MFJ / single)."
+  },
+  "estate_and_gift_2027": {
+    "_source": "IRS Rev. Proc. 2026-35 (first inflation adjustment of the OBBBA $15M basic exclusion).",
+    "_url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+    "annual_gift_exclusion_per_donee": 20000,
+    "lifetime_exemption_per_individual": 15480000,
+    "annual_exclusion_to_non_citizen_spouse": 201000,
+    "_notes": "No sunset: OBBBA set the basic exclusion at $15M for 2026, inflation-indexed from 2027.",
+    "_label": "IRS Estate 2027",
+    "gst_exemption": 15480000
+  },
+  "qbi_section_199a_2027": {
+    "_source": "IRS Rev. Proc. 2026-35.",
+    "_url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+    "deduction_rate": 0.2,
+    "phase_in_start_mfj": 416600,
+    "phase_in_end_mfj": 566600,
+    "phase_in_start_single": 208300,
+    "phase_in_end_single": 283300,
+    "_label": "IRS QBI 2027"
+  },
+  "fafsa_and_education_2027_28": {
+    "_source": "Federal Student Aid; College Cost of Attendance reports.",
+    "_url": "https://studentaid.gov/h/apply-for-aid/fafsa",
+    "pell_grant_max_annual": null,
+    "sai_replaces_efc": true,
+    "fafsa_open_date": "September 23, 2026",
+    "529_state_deduction_varies": true,
+    "529_to_roth_rollover_secure_2_0_lifetime_cap": 35000,
+    "529_to_roth_rollover_account_minimum_age_years": 15,
+    "_label": "FSA / Ed Dept 2027-28"
+  },
+  "mortgage_and_real_estate_2027": {
+    "_source": "FHFA 2027 conforming loan limit release (Nov 24, 2026); HUD No. 26-103 (FHA limits, Dec 4, 2026); IRS Rev. Proc. 2026-35 (§179); SALT cap = 101% of the 2026 amounts per IRC §164(b)(7) (statutory computation — no IRS publication states the 2027 dollar figures yet).",
+    "_url_fhfa": "https://www.fhfa.gov/news/news-release/conforming-loan-limit-values",
+    "_url_hud": "https://entp.hud.gov/idapp/html/hicostlook.cfm",
+    "conforming_loan_limit_one_unit_baseline": 855400,
+    "conforming_loan_limit_one_unit_high_cost_ceiling": 1283100,
+    "fha_loan_limit_one_unit_low_cost_floor": 556010,
+    "fha_loan_limit_one_unit_high_cost_ceiling": 1283100,
+    "section_121_exclusion_single": 250000,
+    "section_121_exclusion_mfj": 500000,
+    "mortgage_interest_deduction_cap_post_tcja": 750000,
+    "salt_cap": 40804,
+    "residential_rental_depreciation_life_years_27_5": 27.5,
+    "commercial_depreciation_life_years_39": 39,
+    "bonus_depreciation_rate_2026": 1,
+    "section_179_expensing_limit": 2640000,
+    "section_179_phaseout_start": 4230000,
+    "1031_like_kind_real_property_only": true,
+    "_label": "FHFA / IRS RE 2027",
+    "salt_cap_married_filing_separately": 20402,
+    "salt_cap_phase_down_magi_start": 510050,
+    "salt_cap_floor": 10000,
+    "_notes": "SALT cap reduced by 30% of MAGI above the phase-down start, not below the floor. Bonus depreciation 100% for qualified property acquired after Jan 19, 2025 (OBBBA; see Notice 2026-11).",
+    "salt_cap_phase_down_magi_start_mfs": 255025,
+    "salt_cap_floor_mfs": 5000,
+    "salt_cap_phase_down_rate": 0.3,
+    "_url": "https://www.fhfa.gov/news/news-release/fhfa-announces-conforming-loan-limit-for-2027"
+  },
+  "federal_poverty_level_2027_48_states": {
+    "_source": "HHS 2026 Poverty Guidelines (Federal Register 2026-00755) — these set premium tax credits for 2027 coverage. The 2027 guidelines are not published until January 2027.",
+    "_url": "https://aspe.hhs.gov/topics/poverty-economic-mobility/poverty-guidelines",
+    "household_size_to_fpl": null,
+    "household_size_to_fpl_for_ptc_coverage_year": {
+      "1": 15960,
+      "2": 21640,
+      "3": 27320,
+      "4": 33000,
+      "5": 38680,
+      "6": 44360,
+      "7": 50040,
+      "8": 55720,
+      "each_additional_person": 5680
+    },
+    "aca_premium_tax_credit_eligibility_ceiling_through_2025": 4,
+    "aca_premium_tax_credit_eligibility_ceiling_fpl_multiple": 4,
+    "aca_premium_tax_credit_eligibility_ceiling_post_2025_unless_extended": "back to 400% FPL cliff — verify legislation",
+    "_label": "HHS FPL 2027",
+    "_notes": "The 2027 poverty guidelines are published in January 2027, so `household_size_to_fpl` is null. The premium tax credit for 2027 coverage uses the 2026 guidelines, stored as `household_size_to_fpl_for_ptc_coverage_year`. The enhanced credits ended after 2025; with no extension found, eligibility ends at the `aca_premium_tax_credit_eligibility_ceiling_fpl_multiple` × FPL cliff — confirm current law. 48 contiguous states and DC."
+  },
+  "behavioral_assumptions_safe_defaults": {
+    "_source": "Model assumptions — these are explicit modeling defaults, NOT facts. Always mark [ASSUMPTION: ...] when using.",
+    "long_term_equity_real_return_rate": 0.06,
+    "long_term_bond_real_return_rate": 0.02,
+    "long_term_inflation_rate": 0.025,
+    "safe_withdrawal_rate_30yr_horizon": 0.04,
+    "guyton_klinger_initial_withdrawal_rate": 0.054,
+    "mortgage_rate_assumption_check_freddie_pmms": "verify against Freddie Mac PMMS weekly survey",
+    "real_estate_appreciation_long_term_real_rate": 0.01,
+    "rental_vacancy_default_rate": 0.05,
+    "rental_capex_reserve_default_rate_of_rent": 0.1,
+    "rental_maintenance_default_rate_of_rent": 0.08,
+    "rental_property_management_default_rate_of_rent": 0.1,
+    "_label": "Money Desk defaults"
+  },
+  "expat_quick_reference_2027": {
+    "_source": "IRS Rev. Proc. 2026-35 (FEIE); FBAR (FinCEN 114) and FATCA (Form 8938) instructions.",
+    "_url_fbar": "https://www.fincen.gov/report-foreign-bank-and-financial-accounts",
+    "_url_feie": "https://www.irs.gov/individuals/international-taxpayers/foreign-earned-income-exclusion",
+    "feie_max_per_qualifying_individual": 137300,
+    "foreign_housing_exclusion_base_rate_of_feie": 0.16,
+    "fbar_filing_threshold_aggregate_usd": 10000,
+    "fbar_filing_deadline": "April 15 with automatic extension to October 15",
+    "fatca_form_8938_threshold_single_resident_us_end_of_year": 50000,
+    "fatca_form_8938_threshold_mfj_resident_us_end_of_year": 100000,
+    "fatca_form_8938_threshold_single_abroad_end_of_year": 200000,
+    "fatca_form_8938_threshold_mfj_abroad_end_of_year": 400000,
+    "physical_presence_test_days_abroad_in_12_months": 330,
+    "bona_fide_residence_test_full_tax_year_required": true,
+    "pfic_default_taxation_form_8621_required": true,
+    "totalization_agreement_countries_count_approx": 30,
+    "_label": "IRS / FinCEN Expat 2027",
+    "foreign_housing_limitation_default_2026": null,
+    "_url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf"
+  },
+  "rmd_and_qcd_2027": {
+    "_source": "IRS Publication 590-B, Appendix B Table III (Uniform Lifetime); QCD limits per IRS Notice 2026-66.",
+    "_url": "https://www.irs.gov/pub/irs-drop/n-26-66.pdf",
+    "rmd_start_age_born_1951_to_1959": 73,
+    "rmd_start_age_born_1960_or_later": 75,
+    "qcd_annual_limit_per_person": 114000,
+    "qcd_one_time_split_interest_limit": 57000,
+    "qcd_minimum_age": 70.5,
+    "uniform_lifetime_table_distribution_period": {
+      "72": 27.4,
+      "73": 26.5,
+      "74": 25.5,
+      "75": 24.6,
+      "76": 23.7,
+      "77": 22.9,
+      "78": 22,
+      "79": 21.1,
+      "80": 20.2,
+      "81": 19.4,
+      "82": 18.5,
+      "83": 17.7,
+      "84": 16.8,
+      "85": 16,
+      "86": 15.2,
+      "87": 14.4,
+      "88": 13.7,
+      "89": 12.9,
+      "90": 12.2,
+      "91": 11.5,
+      "92": 10.8,
+      "93": 10.1,
+      "94": 9.5,
+      "95": 8.9,
+      "96": 8.4,
+      "97": 7.8,
+      "98": 7.3,
+      "99": 6.8,
+      "100": 6.4,
+      "101": 6,
+      "102": 5.6,
+      "103": 5.2,
+      "104": 4.9,
+      "105": 4.6,
+      "106": 4.3,
+      "107": 4.1,
+      "108": 3.9,
+      "109": 3.7,
+      "110": 3.5,
+      "111": 3.4,
+      "112": 3.3,
+      "113": 3.1,
+      "114": 3,
+      "115": 2.9,
+      "116": 2.8,
+      "117": 2.7,
+      "118": 2.5,
+      "119": 2.3,
+      "120": 2
+    },
+    "_notes": "Use the Joint Life table (Pub 590-B Table II) instead when the sole beneficiary is a spouse more than 10 years younger. Age 120 row applies to 120 and over.",
+    "_label": "IRS RMD & QCD 2027"
+  },
+  "credits_and_ira_phaseouts_2027": {
+    "_source": "IRS Rev. Proc. 2026-35 (Child Tax Credit); IRS Notice 2026-66 (IRA and Roth IRA phase-outs).",
+    "_url": "https://www.irs.gov/pub/irs-drop/n-26-66.pdf",
+    "child_tax_credit_max_per_child": 2300,
+    "child_tax_credit_refundable_max_per_child": 1800,
+    "child_tax_credit_phaseout_start_mfj": 400000,
+    "child_tax_credit_phaseout_start_other": 200000,
+    "child_tax_credit_phaseout_per_1000_over": 50,
+    "credit_for_other_dependents": 500,
+    "roth_ira_contribution_phaseout_single_hoh": {
+      "start": 158000,
+      "end": 173000
+    },
+    "roth_ira_contribution_phaseout_mfj": {
+      "start": 250000,
+      "end": 260000
+    },
+    "traditional_ira_deduction_phaseout_covered_single_hoh": {
+      "start": 83000,
+      "end": 93000
+    },
+    "traditional_ira_deduction_phaseout_covered_mfj": {
+      "start": 133000,
+      "end": 153000
+    },
+    "traditional_ira_deduction_phaseout_spouse_of_covered_mfj": {
+      "start": 250000,
+      "end": 260000
+    },
+    "savers_credit_agi_limit_mfj": 83000,
+    "savers_credit_agi_limit_hoh": 62250,
+    "_notes": "Phase-out ranges are modified AGI. The Child Tax Credit phase-out thresholds and the $500 other-dependent credit are fixed by statute, not indexed. Married-filing-separately IRA ranges ($0–$10,000) are statutory. The single-filer Saver's Credit limit is not stored — look it up via md_sources. From 2027 the Saver's Credit is replaced by the Saver's Match for retirement-plan and IRA contributions (IRC §6433; Notice 2026-66 fn. 2); the `savers_credit_agi_limit_*` figures are the §25B limits, which now apply to ABLE contributions only.",
+    "_label": "IRS credits & IRA phase-outs 2027"
+  }
+}

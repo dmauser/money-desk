@@ -5,7 +5,7 @@
 // math in code so identical inputs always give identical numbers.
 //
 // Rules for this file:
-//   - Pure: no I/O, no Date.now(), no randomness. `facts` (facts-2026.json)
+//   - Pure: no I/O, no Date.now(), no randomness. `facts` (a `data/facts-<year>.json` table, topics under their 2026 names)
 //     is passed in by the caller.
 //   - Money is computed in integer cents and reported in dollars.
 //   - Each calculator mirrors the Calculation method of the skill named in
@@ -980,14 +980,14 @@ function socialSecurity(p, facts) {
     const name = (o) => o.claim_age;
     let rec;
     if (working && withheldShare >= 0.5) rec = { rule: 1, claim_age: name(best(L, options.slice(1))), reason: `Earnings test would withhold ${(withheldShare * 100).toFixed(0)}% of a pre-FRA benefit; best of FRA / 70 through age ${L}.` };
+    else if (marital.startsWith("widowed")) rec = { rule: 2, claim_age: null, reason: "Widowed: compare claiming survivor first vs own first by hand (switch strategy) — not computed here." };
     else if (hasSpouse && userIsHigher) {
         const horizon = Math.max(L, spouseL ?? L);
-        rec = { rule: 2, claim_age: name(best(horizon)), reason: `Higher earner: best through the survivor horizon, age ${horizon}${spouseL === undefined ? " (spouse's longevity outlook not given — own outlook used)" : ""}.` };
+        rec = { rule: 3, claim_age: name(best(horizon)), reason: `Higher earner: best through the survivor horizon, age ${horizon}${spouseL === undefined ? " (spouse's longevity outlook not given — own outlook used)" : ""}.` };
     } else if (marital.startsWith("married") && hasSpouse && !userIsHigher && excess > 0) {
         const own = best(L);
-        rec = { rule: 3, claim_age: own.claim_months === 70 * 12 ? "70" : name(options[1]), reason: "Lower earner with a spousal excess: FRA, unless own benefit alone is best at 70." };
-    } else if (marital.startsWith("widowed")) rec = { rule: 4, claim_age: null, reason: "Widowed: compare claiming survivor first vs own first by hand (switch strategy) — not computed here." };
-    else rec = { rule: 5, claim_age: name(best(L)), reason: `Best cumulative benefit through age ${L}.` };
+        rec = { rule: 4, claim_age: own.claim_months === 70 * 12 ? "70" : name(options[1]), reason: "Lower earner with a spousal excess: FRA, unless own benefit alone is best at 70." };
+    } else rec = { rule: 5, claim_age: name(best(L)), reason: `Best cumulative benefit through age ${L}.` };
 
     const breakevens = [breakeven(0, 1), breakeven(1, 2), breakeven(0, 2)].filter(Boolean);
     for (const o of options) {
@@ -1067,7 +1067,7 @@ function fireNumber(p) {
             gap_usd: R(l.total - P),
             lean_usd: leanTarget === null ? "Not applicable — no lean spend provided" : R(leanTarget),
             chubby_usd: leanTarget === null ? "Not applicable — no lean spend provided" : R(1.5 * leanTarget),
-            fat_usd: R(Math.max(spend, 200000) * M),
+            fat_usd: R(layers(Math.max(coreOf(spend), 200000), WR).total),
             barista_usd: partTime > 0 ? R(l.total - partTime * annuityFactor(r, partYears)) : "Not applicable — no part-time income",
             ss_adjusted_usd: ssMonthly > 0 ? R(l.total - (ssMonthly * 12 * M) / Math.pow(1 + r, Math.max(0, ssAge - fi))) : "Not applicable — planning without Social Security",
             years_to_close: savings === undefined ? "Not applicable — no annual savings given" : yearsToTarget(P, savings, r, l.total),
@@ -1083,7 +1083,8 @@ function fireNumber(p) {
     if (head._total - P <= 0) status = { status: "FI reached at the headline withdrawal rate", rule: 1 };
     else if (isCoast) status = { status: `Coast FI — the portfolio compounds to the target by age ${coastAge} without new savings`, rule: 2 };
     else if (typeof closeYears === "number" && closeYears <= fi - cur) status = { status: "On pace for the target FI age", rule: 3 };
-    else status = { status: "Behind pace — route to Savings-Rate Optimizer", rule: 4 };
+    else if (savings === undefined) status = { status: "Pace not computed — annual savings not given", rule: 4 };
+    else status = { status: "Behind pace — route to Savings-Rate Optimizer", rule: 5 };
 
     const sensitivity = {
         years_to_close_at_return_minus_1pp: savings === undefined ? "Not applicable — no annual savings given" : yearsToTarget(P, savings, r - 0.01, head._total),
@@ -1323,7 +1324,7 @@ export function runCalculator(name, params, facts) {
         "Computed by `md_calc` — use these numbers verbatim and tag them `[CALCULATED]`. Do not re-derive them by hand.",
         "",
         "```json",
-        JSON.stringify({ calculator: name, inputs: params, result }, null, 2),
+        JSON.stringify({ calculator: name, facts_tax_year: facts?._meta?.tax_year, inputs: params, result }, null, 2),
         "```",
     ].join("\n");
 }

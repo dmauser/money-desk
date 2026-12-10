@@ -53,7 +53,7 @@ If the user can't easily find the current beneficiary on file — that itself is
 
 #### Generic "estate" or "my estate" named as beneficiary
 - Forces the asset into probate (the very thing the beneficiary designation exists to avoid).
-- For retirement accounts, "estate" as beneficiary is particularly bad — destroys the inherited-IRA stretch (SECURE Act 2.0: 5-year payout instead of 10-year for non-designated beneficiaries) and ends Roth tax-free compounding sooner.
+- For retirement accounts, "estate" as beneficiary is particularly bad — loses designated-beneficiary treatment under the SECURE Act (2019): if the owner dies before the required beginning date (always the case for a Roth IRA) the account must be emptied within 5 years instead of 10; if the owner dies on or after it, payout runs over the owner's remaining single life expectancy. Either way it ends Roth tax-free compounding sooner.
 
 #### ERISA spousal-consent violation
 - 401(k) / 403(b) / qualified plans: a married participant naming anyone other than spouse as primary beneficiary requires **notarized spousal consent on the plan's specific form**. Missing → designation is VOID, spouse takes regardless.
@@ -64,7 +64,7 @@ If the user can't easily find the current beneficiary on file — that itself is
 - Solution: name a testamentary or revocable-living trust as beneficiary (not the minor directly). Estate attorney drafts the trust language; account beneficiary form names the trust.
 
 #### Trust as beneficiary, but with wrong setup
-- For retirement accounts naming a trust as beneficiary: trust must be "see-through" / "look-through" (specific drafting requirements under IRC §401(a)(9)) to qualify for any stretch / SECURE-Act 10-year rule beneficial treatment. If not, default to 5-year rule.
+- For retirement accounts naming a trust as beneficiary: trust must be "see-through" / "look-through" (specific drafting requirements under IRC §401(a)(9)) to qualify for any stretch / SECURE-Act 10-year rule beneficial treatment. If not, the non-designated-beneficiary rules apply (5-year rule if the owner died before the required beginning date; otherwise the owner's remaining life expectancy).
 - Many trusts drafted before SECURE Act (2020) had stretch-IRA language that no longer works the same way. Re-review with estate attorney.
 
 #### Community-property state issues
@@ -95,7 +95,7 @@ After updates, request and retain a written confirmation from each custodian. Em
 ## Output
 
 - Tabular account-by-account beneficiary inventory (current state).
-- Findings table with severity (Critical / High / Medium) per account.
+- Findings table with severity (Critical / High / Medium / Low) per account.
 - Action list with owner and priority.
 - Post-update confirmation checklist.
 
@@ -104,7 +104,7 @@ After updates, request and retain a written confirmation from each custodian. Em
 - Egelhoff v. Egelhoff Ex Rel. Breiner, 532 U.S. 141 (2001) — ERISA preemption of state divorce-revocation.
 - Kennedy v. Plan Administrator for DuPont Savings, 555 U.S. 285 (2009) — plan document controls.
 - IRC §401(a)(9) and Treas. Reg. §1.401(a)(9)-5 — see-through trust requirements.
-- SECURE Act 2.0 — inherited-IRA distribution rules.
+- SECURE Act (2019) and SECURE 2.0 — inherited-IRA distribution rules.
 - Uniform Probate Code §2-804 — revocation on divorce (non-ERISA accounts).
 
 ## Disclaimer
@@ -131,7 +131,8 @@ Analysis only. Does not change beneficiaries — that requires the user to file 
 | On-file designations | **Ask — no default**; must come from the custodian form / portal, not memory. Unverified accounts are a finding, not a guess | — |
 | Community-property states | AZ, CA, ID, LA, NV, NM, TX, WA, WI (fixed list) | statute |
 | Minor | Beneficiary age < 18 (age of majority varies by state; `[UNSOURCED]` for 19/21 states unless sourced) | `[ASSUMPTION]` |
-| Stale-review threshold | `last_updated_yyyy_mm` more than 5 years before the review date | `[ASSUMPTION]` |
+| Stale-review threshold | `last_updated_yyyy_mm` more than 5 years before the review date → Medium; more than 12 months → Low | `[ASSUMPTION]` |
+| Severity and deadline ladder | Shared with **Beneficiary Audit** (Estate & Legacy): the same fact gets the same severity in both skills, and the deadlines are Critical 7 days, High 30 days, Medium 90 days, Low next annual review | — |
 
 None of the checks needs a dollar figure from `md_facts`.
 
@@ -141,9 +142,9 @@ Run these checks per account, in this order; each failing check produces one fin
 
 1. **Unverified** — `verified_from_custodian = false` → High ("confirm the on-file designation").
 2. **Ex-spouse named** — any primary/contingent name in `former_spouse_names` → Critical (ERISA plans: state revocation statutes do not apply — Egelhoff).
-3. **ERISA spousal consent** — `erisa` and `married` and the spouse is not 100% primary and `spousal_consent_on_file[account] ≠ true` → Critical.
-4. **No living primary** — every primary has `living = false` → Critical if no living contingent, else High.
-5. **Deceased person named** (any position) → High.
+3. **ERISA spousal consent** — retirement plans only: `type` ∈ {`401k`, `403b`, `pension`} with `erisa` and `married` and the spouse is not 100% primary and `spousal_consent_on_file[account] ≠ true` → Critical. Does not apply to `life_group` (ERISA group life has no spousal-consent rule), IRAs, or non-ERISA plans.
+4. **Deceased primary** — any primary has `living = false` → Critical.
+5. **Deceased contingent** — any contingent has `living = false` → High.
 6. **Estate named** — "estate" as primary: retirement account (`401k`…`solo_401k`) → High; other types → Medium.
 7. **Minor named directly** — any beneficiary with `is_minor = true` → High (name a trust / UTMA custodian instead).
 8. **Shares don't sum** — primary `share_pct` total ≠ 100, or contingent total ≠ 100 when contingents exist → High.
@@ -153,10 +154,10 @@ Run these checks per account, in this order; each failing check produces one fin
 12. **Community property** — `state` in the list, `married`, and non-spouse primary on a retirement account → Medium.
 13. **HSA** — `married` and spouse is not primary → Medium.
 14. **529 successor owner** missing → Medium.
-15. **Stale** — `last_updated_yyyy_mm` earlier than `last_life_event_yyyy_mm` → High; else older than 5 years → Medium.
-16. **Will/trust consistency** — beneficiary named on the account conflicts with the will's or trust's stated plan for that asset → Medium.
+15. **Stale** — `last_updated_yyyy_mm` earlier than `last_life_event_yyyy_mm` → High; else older than 5 years → Medium; else older than 12 months → Low.
+16. **Will/trust consistency** — beneficiary named on the account conflicts with the will's or trust's stated plan for that asset → High.
 
-Sort findings by severity (Critical → High → Medium), then account name A–Z, then check number. A check whose input is missing is listed as "Not checked — {input}".
+Sort findings by severity (Critical → High → Medium → Low), then account name A–Z, then check number. A check whose input is missing is listed as "Not checked — {input}".
 
 ### Decision rules
 
@@ -165,10 +166,11 @@ Evaluate top to bottom; the first match is the overall verdict.
 | # | Condition | Verdict |
 |---|---|---|
 | 1 | No accounts supplied | No audit — build the inventory first |
-| 2 | Any Critical finding | **Urgent** — file updated forms within 30 days, Critical items first |
-| 3 | Any High finding | **Update** — file forms within 90 days; route trust items to an estate attorney |
-| 4 | Any Medium finding | **Tidy up** at the next annual review |
-| 5 | Otherwise | **Current** — no changes; re-check after the next life event |
+| 2 | Any Critical finding | **Urgent** — file updated forms within 7 days, Critical items first |
+| 3 | Any High finding | **Update** — file forms within 30 days; route trust items to an estate attorney |
+| 4 | Any Medium finding | **Tidy up** — update within 90 days |
+| 5 | Any Low finding | **Re-confirm** at the custodian at the next annual review |
+| 6 | Otherwise | **Current** — no changes; re-check after the next life event |
 
 ### Output template
 
@@ -176,7 +178,7 @@ Evaluate top to bottom; the first match is the overall verdict.
 # Beneficiary Audit — {YYYY-MM-DD}
 
 ## Headline
-Verdict: **{verdict}** (Decision rule #{n}). {count} accounts · {count} Critical · {count} High · {count} Medium.
+Verdict: **{verdict}** (Decision rule #{n}). {count} accounts · {count} Critical · {count} High · {count} Medium · {count} Low.
 
 ## Account inventory
 | Account | Type | ERISA | Primary (share %) | Contingent (share %) | Per stirpes | Last updated | Verified |

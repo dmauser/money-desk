@@ -57,14 +57,18 @@ description: Draft a one-page personal Investment Policy Statement that codifies
 
 ### Input keys
 
-- `goals` — list of `{ name, target_usd, target_date_yyyy_mm, priority }`; `priority` ∈ `must_have` | `nice_to_have`
+- `goals` — list of `{ name, goal_type, target_usd, target_date_yyyy_mm, priority }`; `goal_type` ∈ `retirement` (retirement / FI — a multi-decade drawdown, not a single spend date) | `other`; `priority` ∈ `must_have` | `nice_to_have`
 - `current_age` — integer
 - `risk_tolerance` — `conservative` | `moderate` | `aggressive`
 - `drawdown_behavior` — `held` | `bought_more` | `sold` | `no_experience`
 - `account_types` — list of `401k` | `403b` | `457b` | `traditional_ira` | `roth_ira` | `taxable` | `hsa` | `529`
 - `monthly_savings_usd` — number
 - `employer_match` — string, e.g. "100% up to 4%" (or `none`)
+- `salary_usd` — number; gross annual pay the match percentage applies to (required when `employer_match` ≠ `none`)
+- `magi_usd` — number; modified AGI (Roth IRA eligibility)
+- `filing_status` — `mfj` | `single` | `hoh` | `mfs`
 - `hdhp_enrolled` — boolean
+- `hsa_coverage` — `self_only` | `family` (required when `hdhp_enrolled`)
 - `fund_family` — `vanguard` | `fidelity` | `schwab` | `other` (where the accounts live)
 - `current_allocation` — optional `{ equity_pct, bond_pct, cash_pct }`
 - `constraints` — free text (employer stock, illiquid holdings, ESG, religious screens)
@@ -75,10 +79,11 @@ description: Draft a one-page personal Investment Policy Statement that codifies
 |---|---|---|
 | Goals, target $, dates, priorities | **Ask — no default** | — |
 | Risk tolerance, drawdown behavior | **Ask — no default** | — |
-| Long-horizon (> 10 y) equity % | Allocation Check age rule: conservative `100 − age`, moderate `110 − age`, aggressive `120 − age`; −10 if `drawdown_behavior = sold`; nearest 5 | `[ASSUMPTION: age-based rule]` |
+| Retirement / FI and long-horizon (> 10 y) equity % | Allocation Check age rule: conservative `100 − age`, moderate `110 − age`, aggressive `120 − age`; −10 if `drawdown_behavior = sold`; nearest 5 | `[ASSUMPTION: age-based rule]` |
 | Fund ER ceiling | 0.10% (index funds) | `[ASSUMPTION]` |
 | Rebalancing bands | 5 pp absolute or 20% relative, whichever is tighter | `[ASSUMPTION]` |
-| Contribution limits used in the waterfall | `md_facts` → `irs_contribution_limits.*` (401k, IRA, HSA keys incl. catch-ups) | `[IRS 2026 limits]` |
+| Contribution limits used in the waterfall | `md_facts` → `irs_contribution_limits.*` (401k, IRA, HSA keys incl. catch-ups; `hsa_self_only` / `hsa_family` per `hsa_coverage`) | `[IRS 2026 limits]` |
+| Roth IRA income phase-out | `md_facts` → `credits_and_ira_phaseouts_2026.roth_ira_contribution_phaseout_single_hoh` / `.roth_ira_contribution_phaseout_mfj` (MFS: $0–$10,000, statutory); salary, MAGI, filing status: **Ask — no default** | `[IRS credits & IRA phase-outs 2026]` |
 
 ### Calculation method
 
@@ -86,7 +91,7 @@ description: Draft a one-page personal Investment Policy Statement that codifies
 2. **Allocation per goal** from the horizon table in Decision rules (first match). Bond = `100 − equity − cash`.
 3. **Sub-targets:** equity sleeve US 65 / international developed 25 / EM 10 (same default as Allocation Check) unless the user states otherwise; bonds = one total-bond fund.
 4. **Vehicles:** for each sleeve, name one fund from `fund_family` with ER ≤ 0.10% (fetch the ER live via `md_sources`); if none qualifies, name the cheapest and flag it. If the user prefers one fund, a target-date fund whose equity % is within 5 pp of the goal's target may replace the sleeves.
-5. **Contribution waterfall** (fixed order, each capped by the `md_facts` limit for the user's age): employer match → HSA (if `hdhp_enrolled`) → Roth IRA → 401(k) to the limit → taxable. Allocate `monthly_savings_usd × 12` top-down; report $/month per account rounded to whole dollars.
+5. **Contribution waterfall** (fixed order, each capped by the `md_facts` limit for the user's age): employer match (the employee deferral needed to earn the full match, computed from `employer_match` × `salary_usd`) → HSA (if `hdhp_enrolled`; limit by `hsa_coverage`) → Roth IRA → 401(k) to the limit → taxable. Roth IRA step: full limit if `magi_usd` ≤ the phase-out start for `filing_status`; pro-rated linearly inside the range (`limit × (end − magi_usd) ÷ (end − start)`, rounded up to the next $10, minimum $200 while above zero); $0 at or above the end — then flag "Roth IRA not available directly; ask Retirement Planner about a backdoor Roth" and pass the money to the next step. Allocate `monthly_savings_usd × 12` top-down; report $/month per account rounded to whole dollars.
 6. **Rebalancing rule:** check on the user's chosen annual date and whenever a sleeve breaches `band = min(5, 0.20 × target_pct)`; rebalance with new contributions first, then inside tax-advantaged accounts, then taxable.
 7. **Behavioral rules:** the four pre-commitments listed in Workflow step 7, verbatim, plus "I will rebalance, not sell, after a ≥ 20% drawdown."
 8. Rounding: whole percents for targets, whole dollars for money.
@@ -97,10 +102,10 @@ Allocation per goal by horizon — evaluate top to bottom; the first match wins.
 
 | # | Condition | Equity / Bond / Cash |
 |---|---|---|
-| 1 | `horizon_years < 3` | 0 / 0 / 100 (cash or Treasury bills) |
-| 2 | `3 ≤ horizon_years < 5` | 20 / 80 / 0 |
-| 3 | `5 ≤ horizon_years ≤ 10` | 30 / 70 / 0 (40 / 60 / 0 if `nice_to_have`) |
-| 4 | Retirement / FI goal with `horizon_years > 10` | Age rule from Assumptions |
+| 1 | `goal_type = retirement` (any horizon — the money is spent over decades, not on the target date) | Age rule from Assumptions |
+| 2 | `horizon_years < 3` | 0 / 0 / 100 (cash or Treasury bills) |
+| 3 | `3 ≤ horizon_years < 5` | 20 / 80 / 0 |
+| 4 | `5 ≤ horizon_years ≤ 10` | 30 / 70 / 0 (40 / 60 / 0 if `nice_to_have`) |
 | 5 | Otherwise (`horizon_years > 10`, non-retirement) | Age rule from Assumptions, capped at 80 / 20 / 0 |
 
 ### Output template

@@ -15,7 +15,7 @@ description: 12-month sequenced personal-finance curriculum for someone starting
   1. **Income source:** W-2 / 1099 / mixed / not yet earning.
   2. **Debt situation:** None / student loans only / credit-card debt / mortgage / mixed.
   3. **What's already set up:** Checking account / employer 401(k) enrolled / any retirement account / any brokerage.
-- The roadmap below is the **default**; tweak based on those answers (e.g. skip month 4 "open a HYSA" if they already have one).
+- The roadmap below is the **default**; tweak based on those answers (e.g. skip month 3 "mini emergency fund" if they already hold a month of essentials).
 
 ## Workflow
 
@@ -180,11 +180,11 @@ This is a default sequence designed for a typical W-2 earner with moderate debt.
 
 ### Decision rules
 
-Evaluate top to bottom; first match wins.
+Evaluate every row — rows 1–3 are independent adjustments and more than one can apply; row 4 only if none does.
 
 | # | Condition | Adjustment |
 |---|---|---|
-| 1 | `debt_situation` ∈ {credit_card, mixed} | Month 5 moves to immediately after Month 3 (high-APR debt before the match month) — keep all other order |
+| 1 | `debt_situation` ∈ {credit_card, mixed} | Match first: Month 5 stays right after Month 4. Month 8 (Roth IRA) waits until debts above 8% APR are cleared — it takes no calendar slot until then and shows "after debts above 8% APR are paid off (Payoff Plan end date)" — keep all other order |
 | 2 | `income_source` ∈ {1099, mixed} | Month 10 adds quarterly estimated taxes; hand-off **Quarterly Estimated Taxes** (Self-Employed) |
 | 3 | `income_source = not_earning` | Months 4 and 8 skipped (step 1); Month 10 becomes "tax basics preview" |
 | 4 | Otherwise | Default sequence |
@@ -200,7 +200,7 @@ Expense-ratio flag in Month 11: any holding with expense ratio > 0.50%.
 - Income: {w2 / 1099 / mixed / not earning}
 - Debt: {none / student loans / credit card / mortgage / mixed}
 - Already set up: {list}
-- Rule applied: #{n}
+- Rule(s) applied: #{n, n}
 
 ## This month — Month {N}: {focus}
 - **Learn:** {one paragraph}
@@ -215,7 +215,7 @@ Expense-ratio flag in Month 11: any holding with expense ratio > 0.50%.
 ## The whole-year preview
 | Month | Focus | Status |
 |---|---|---|
-{12 rows; skipped months show "✓ already done"}
+{12 rows; skipped months show "✓ already done"; a Month 8 held by rule 1 shows "after debts above 8% APR are paid off"}
 ```
 
 ## Report Quality

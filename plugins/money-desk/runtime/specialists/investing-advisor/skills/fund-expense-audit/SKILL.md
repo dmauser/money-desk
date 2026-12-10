@@ -17,7 +17,7 @@ description: Audit every mutual fund / ETF in the portfolio for expense ratio, 1
 
 ## Workflow
 
-1. **Fetch ER per holding.** Get gross expense ratio from the fund prospectus / fund page. Note net ER if there's a fee waiver (and the waiver's expiration).
+1. **Fetch ER per holding.** Get the net expense ratio (after any fee waiver) from the fund prospectus / fund page — that is what the holder pays and what the math uses. Note the gross ER and the waiver's expiration when a waiver exists.
 2. **Identify hidden costs:**
    - 12b-1 fees (often 0.25% on retail share classes).
    - Sales loads (A-share front load, B-share back-end, C-share level load) — rare on new buys but legacy holdings may still have them.
@@ -63,6 +63,7 @@ description: Audit every mutual fund / ETF in the portfolio for expense ratio, 1
 - `advisor_fee_pct` — number, annual AUM / wrap fee on top of fund costs (0 if none)
 - `advisor_fee_base_usd` — number, assets the advisor fee applies to
 - `ltcg_rate_pct` — number, federal long-term gains rate
+- `filing_status` — `mfj` | `single` | `hoh` | `mfs` (selects the bracket table when the rate is derived)
 - `state_marginal_rate_pct` — number
 
 ### Assumptions
@@ -73,7 +74,7 @@ description: Audit every mutual fund / ETF in the portfolio for expense ratio, 1
 | Expense ratio, 12b-1, load, waiver expiry | Fund prospectus / fund page via `md_sources` (net ER if a waiver exists, with the waiver end date); if not retrieved, `[UNSOURCED]` and exclude from totals | `[UNSOURCED]` |
 | 401(k) menu | **Ask — no default**; without it, no in-plan substitutes are proposed | — |
 | Advisor / wrap fee | 0 | `[ASSUMPTION]` |
-| LTCG rate | `md_facts` → `income_tax_brackets_mfj_2026.ltcg_qualified_dividend_brackets_mfj` (MFJ only; else **Ask**) | `[IRS 2026 brackets]` |
+| LTCG rate | `md_facts` → `income_tax_brackets_mfj_2026.ltcg_qualified_dividend_brackets_mfj` (other statuses: `.ltcg_qualified_dividend_brackets_single` / `.ltcg_qualified_dividend_brackets_hoh` / `.ltcg_qualified_dividend_brackets_mfs`, chosen by `filing_status`) | `[IRS 2026 brackets]` |
 | State rate | **Ask — no default** | — |
 | Substitute candidates outside plans | Same-category broad index funds named in Workflow step 4; their ERs fetched live | `[UNSOURCED]` until fetched |
 
@@ -99,8 +100,8 @@ Per holding, top to bottom; first match wins.
 | # | Condition | Action |
 |---|---|---|
 | 1 | ER not retrieved | Flag "verify ER" — no recommendation |
-| 2 | ER ≤ 0.20, no 12b-1, no load | Keep |
-| 3 | Cheaper share class of the same fund available in the same account | Switch share class (no exposure change) |
+| 2 | Cheaper share class of the same fund available in the same account | Switch share class (no exposure change) |
+| 3 | ER ≤ 0.20, no 12b-1, no load | Keep |
 | 4 | Tax-advantaged account and `ER_old − ER_new ≥ 0.10` | Switch to substitute |
 | 5 | Taxable account and `payback_years ≤ 3` | Switch to substitute (specific-lot; losses first) |
 | 6 | Otherwise | Keep; direct new money to the substitute |
@@ -120,7 +121,7 @@ Weighted ER **{weighted_er}%** → **{post_er}%**; fee drag **${total_drag}/yr**
 |---|---|---|---|---|---|---|---|---|---|---|---|
 
 ## Share-class upgrades
-{rows from rule 3 — or "None found"}
+{rows from rule 2 — or "None found"}
 
 ## Advisor / wrap fee
 {line — or "Not applicable — no advisor fee"}

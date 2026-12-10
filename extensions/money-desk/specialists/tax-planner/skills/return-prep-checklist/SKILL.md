@@ -28,7 +28,8 @@ description: Assemble every document needed to file a personal federal (and opti
 3. **Build the deduction/credit document list:**
    - **Above-the-line:** HSA contributions, retirement contributions (IRA, self-employed), student-loan interest (1098-E), educator expenses, SE health insurance.
    - **Itemized:** mortgage interest (1098), property tax statements, state & local income tax records, charitable contributions (receipts and acknowledgement letters), medical above-AGI-threshold, casualty losses in declared disaster areas.
-   - **Credits:** child & dependent care receipts, education (1098-T), energy-efficient home improvements, EV/clean-vehicle, child-tax-credit-eligible dependents.
+   - **Deductions without itemizing (tax years 2025–2028):** qualified tips and overtime (W-2 / employer statement), car-loan interest on a new US-assembled personal vehicle (lender interest statement + VIN), senior deduction (birth dates — no document).
+   - **Credits:** child & dependent care receipts, education (1098-T), child-tax-credit-eligible dependents; energy-efficient home improvements and EV/clean-vehicle only for tax years ≤ 2025 (repealed afterwards — carryforwards only).
 4. **Mark status.** For each: `have` / `coming` / `request` / `n/a` (Determinism rules vocabulary).
 5. **Cross-check against prior return.** Anything on Schedule 1/B/D/E last year should appear again unless a life change explains its absence.
 6. **Output a chase list** for missing items, with where to get each (employer payroll portal, brokerage, mortgage servicer, charity).
@@ -64,7 +65,7 @@ description: Assemble every document needed to file a personal federal (and opti
 - `prior_year_return_available` — bool
 - `prior_year_schedules` — list of schedule names on last year's return (e.g. `1`, `B`, `C`, `D`, `E`, `SE`, `8949`, `8889`)
 - `income_sources` — list of `{ type (w2 | 1099_nec | 1099_misc | 1099_k | 1099_int | 1099_div | 1099_b | 1099_r | ssa_1099 | k1 | 1099_g | w2g | 1099_q | rental | other), payer }`
-- `deduction_credit_items` — list of `{ type (hsa | ira | se_retirement | student_loan_interest | educator | se_health | mortgage_interest | property_tax | state_income_tax | charitable | medical | casualty | dependent_care | tuition_1098t | energy | clean_vehicle), source }`
+- `deduction_credit_items` — list of `{ type (hsa | ira | se_retirement | student_loan_interest | educator | se_health | tips | overtime | car_loan_interest | mortgage_interest | property_tax | state_income_tax | charitable | medical | casualty | dependent_care | tuition_1098t | energy | clean_vehicle), source }`
 - `itemizing_likely` — `yes` | `no` | `unknown`
 - `life_events` — list of strings since last filing
 - `has_equity_comp` — bool (RSU / ESPP / ISO)
@@ -84,7 +85,7 @@ description: Assemble every document needed to file a personal federal (and opti
 
 1. **Header facts:** filing status, dependents, states. If `filing_status` is missing, stop and ask.
 2. **Income documents** — emit one row per `income_sources` entry, in this fixed order of type: W-2 → 1099-NEC → 1099-MISC → 1099-K → 1099-INT → 1099-DIV → 1099-B (add "supplemental statement" row when `has_equity_comp`) → 1099-R → SSA-1099 → K-1 → 1099-G → W-2G → 1099-Q → rental records → other. Within a type, payer A–Z.
-3. **Deduction / credit documents** — fixed order: above-the-line (HSA 5498-SA/8889 data, IRA 5498, SE retirement, 1098-E, educator, SE health) → itemized (1098, property-tax bill, state tax records, charitable receipts/acknowledgements, medical, casualty) → credits (dependent-care receipts + provider TIN, 1098-T, energy invoices, clean-vehicle seller report, dependents' SSNs). Itemized rows are included only when `itemizing_likely` is `yes`, or the user named the item.
+3. **Deduction / credit documents** — fixed order: above-the-line (HSA 5498-SA/8889 data, IRA 5498, SE retirement, 1098-E, educator, SE health) → deductions without itemizing, tax years 2025–2028 only (tips statement, overtime statement, car-loan interest statement + VIN) → itemized (1098, property-tax bill, state tax records, charitable receipts/acknowledgements, medical, casualty) → credits (dependent-care receipts + provider TIN, 1098-T, energy invoices, clean-vehicle seller report, dependents' SSNs). Itemized rows are included only when `itemizing_likely` is `yes`, or the user named the item. Energy and clean-vehicle rows are included only when `tax_year ≤ 2025`; for later years mark them `n/a` with the note "credit repealed — carryforward only".
 4. **Prior-year cross-check.** For each schedule in `prior_year_schedules`, map to its source documents (B → 1099-INT/DIV; C → business records/1099-NEC/K; D/8949 → 1099-B; E → rental records/K-1; SE → C/K-1; 8889 → HSA forms). Any mapped document absent from this year's list and not explained by a `life_events` entry → add row with status `request` and flag "on last year's return".
 5. **Status** for every row from `doc_status`; default `request`. Vocabulary is fixed: `have`, `coming`, `request`, `n/a`.
 6. **Counts:** `needed = rows − n/a`; `have`, `coming`, `request` counts; `readiness_pct = round(100 × have / needed)` (if `needed = 0`, readiness = 100).

@@ -79,7 +79,7 @@ Markdown report `./money-desk/self-employed-planner/quarterly-tax-<YYYYMMDD>.md`
 - `se_health_premiums_usd`, `se_retirement_contrib_usd` — numbers; default 0
 - `deduction_type` — `standard` | `itemized`; `itemized_deductions_usd` — number if itemized
 - `dependents_under_17` — integer; default 0
-- `qbi_sstb` — bool; default false
+- `qbi_sstb` — bool; default false (sets the wording of the step-5 QBI flag above the threshold)
 - `state` — two-letter code
 - `w2_pay_periods_remaining` — integer; default 0
 
@@ -92,6 +92,7 @@ Markdown report `./money-desk/self-employed-planner/quarterly-tax-<YYYYMMDD>.md`
 | SS wage base | `md_facts` → `social_security_2026.wage_base` | `[SSA 2026]` |
 | SS and Medicare rates (SE tax = 2 × employee rate) | `md_facts` → `social_security_2026.fica_employee_rate`, `medicare_employee_rate` | `[SSA 2026]` |
 | Additional Medicare | `md_facts` → `social_security_2026.additional_medicare_rate_above_threshold_mfj_250k`; thresholds $250,000 MFJ / $125,000 MFS / $200,000 other (statutory) | `[SSA 2026]` |
+| NIIT threshold | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `niit_threshold_mfs` / `niit_threshold_single` (single and HoH); rate 3.8% (statutory) | `[IRS 2026 brackets]` |
 | SE earnings factor | 92.35% (statutory, Schedule SE) | — |
 | Standard deduction | `md_facts` → `income_tax_brackets_mfj_2026.standard_deduction_mfj` / `standard_deduction_single` / `standard_deduction_hoh` | `[IRS 2026 brackets]` |
 | Brackets — MFJ | `md_facts` → `income_tax_brackets_mfj_2026.brackets` | `[IRS 2026 brackets]` |
@@ -111,9 +112,9 @@ Compute in cents; report whole dollars. md_facts rates are decimals.
 2. **SE tax.** `ss = 2 × fica_employee_rate × min(se_base, max(0, wage_base − w2_ss_wages_usd))`; `med = 2 × medicare_employee_rate × se_base`; `se_tax = ss + med`. `half_se = se_tax / 2`.
 3. **Additional Medicare** `= rate × max(0, w2_wages_usd + se_base − threshold)`, minus any amount already withheld by the employer (if known; else none).
 4. **AGI** `= w2_wages_usd + p + interest_dividends_usd + capital_gains_usd + k1_income_usd − half_se − se_health_premiums_usd − se_retirement_contrib_usd`.
-5. **QBI deduction.** `qbi = p − half_se − se_health_premiums_usd − se_retirement_contrib_usd`. `ti_pre = max(0, AGI − deduction)`. If `ti_pre ≤ phase_in_start`: `qbi_ded = deduction_rate × min(qbi, ti_pre − capital_gains_usd)` (floor 0). If above: `qbi_ded = 0` here (conservative) and flag for **Business Deductions & QBI Review**.
-6. **Income tax** on `taxable = max(0, ti_pre − qbi_ded)` via brackets; subtract CTC (non-refundable floor 0).
-7. **Current-year liability** `L = income_tax + se_tax + additional_medicare`.
+5. **QBI deduction.** `qbi = p − half_se − se_health_premiums_usd − se_retirement_contrib_usd`. `ti_pre = max(0, AGI − deduction)`. If `ti_pre ≤ phase_in_start`: `qbi_ded = deduction_rate × min(qbi, ti_pre − capital_gains_usd)` (floor 0). If above: `qbi_ded = 0` here (conservative) and flag for **Business Deductions & QBI Review** — with `qbi_sstb = true` the flag reads "SSTB: deduction phases out to $0 across the phase-in range"; otherwise "non-SSTB: W-2 wage / UBIA limit applies".
+6. **Income tax** on `taxable = max(0, ti_pre − qbi_ded)` via brackets; subtract `ctc = max(0, dependents_under_17 × ctc_per_child − phaseout_per_1000 × ceil(max(0, AGI − phaseout_start) / 1000))` (`phaseout_start` = the MFJ key for `mfj`, the `_other` key otherwise; non-refundable, floor 0).
+7. **Current-year liability** `L = income_tax + se_tax + additional_medicare + niit`, where `niit = 0.038 × min(interest_dividends_usd + capital_gains_usd, max(0, AGI − niit_threshold))` (floor 0; `k1_income_usd` is treated as non-passive — flag if it is passive).
 8. **Required annual payment.** `prior_pct = 110%` if `prior_year_agi_usd > $150,000` ($75,000 MFS), else 100%. `req = min(0.90 × L, prior_pct × prior_year_total_tax_usd)` (or `0.90 × L` if prior-year tax absent).
 9. **Net to cover by estimates** `E = max(0, req − expected_withholding_usd)`.
 10. **Installments.** Due dates Apr 15, Jun 15, Sep 15 of `tax_year`, Jan 15 of the next year (roll to the next business day on weekends/holidays). Cumulative required by installment k = `E × k / 4`. Paid-to-date = sum of `estimated_payments_made`. For the next unpassed installment k: `due_now = max(0, E × k/4 − paid_to_date)`; each later installment = `E / 4`. Round each payment **up** to the next whole dollar.
@@ -152,6 +153,7 @@ Next payment: **${due_now} federal** + **${state_due} state** due **{date}**. Ba
 | QBI deduction | | |
 | Income tax | | |
 | Additional Medicare | | |
+| NIIT | | |
 | **Total liability (L)** | | |
 
 ## Safe-harbor vs current-year

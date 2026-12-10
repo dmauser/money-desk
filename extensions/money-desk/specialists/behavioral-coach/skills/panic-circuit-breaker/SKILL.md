@@ -90,7 +90,7 @@ Names match `md_bh_skill_panic_circuit_breaker` in `intake-schemas.mjs`:
 - `has_written_ips` — boolean (default false)
 - `market_hours` — boolean (default true; false = after-hours / weekend / holiday)
 
-Optional (used only if the user volunteers them; never block on them): `cost_basis_usd`, `holding_period_over_1yr` (boolean), `age` (integer), `marginal_rate_pct`, `ips_rule_text` (string).
+Optional (used only if the user volunteers them; never block on them): `cost_basis_usd`, `holding_period_over_1yr` (boolean), `age` (integer), `marginal_rate_pct`, `ips_rule_text` (string), `filing_status` (`single` | `mfj` | `hoh` | `mfs`), `taxable_income_usd` (number, this year before the sale), `magi_usd` (number, this year before the sale).
 
 ### Assumptions
 
@@ -98,8 +98,9 @@ Optional (used only if the user volunteers them; never block on them): `cost_bas
 |---|---|---|
 | Cost basis / holding period (taxable sale) | **Ask — no default**; if not given, show the tax line as a formula, not a dollar figure | — |
 | Marginal rate | **Ask — no default** | — |
-| LTCG rate bands | `md_facts` → `income_tax_brackets_mfj_2026.ltcg_qualified_dividend_brackets_mfj` | `[IRS 2026 limits]` |
-| NIIT threshold | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `niit_threshold_single` | `[IRS 2026 limits]` |
+| Filing status, taxable income, MAGI (for the LTCG band and NIIT) | **Ask — no default**; if not given, show the LTCG / NIIT lines as formulas, not dollar figures | — |
+| LTCG rate bands | `md_facts` → `income_tax_brackets_mfj_2026.ltcg_qualified_dividend_brackets_*` — the table for `filing_status` (`_mfj` / `_single` / `_hoh` / `_mfs`) | `[IRS 2026 limits]` |
+| NIIT threshold | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `niit_threshold_single` (single also for `hoh`; `mfs` = half the MFJ figure, statutory — IRC §1411(b)) | `[IRS 2026 limits]` |
 | 10% early-withdrawal penalty, 20% mandatory 401(k) withholding | Statutory (IRC §72(t), §3405(c)) — cite | — |
 | Historical drawdown base rates | Cite JPM Guide to the Markets / Capital Group / Morningstar via `md_sources`; else `[UNSOURCED]` — never quote a number from memory | `[UNSOURCED]` |
 
@@ -108,7 +109,7 @@ Optional (used only if the user volunteers them; never block on them): `cost_bas
 1. Classify the urge: **sell/withdraw** (urge reduces invested assets) or **buy** (urge adds a concentrated position). If unclear, ask one clarifying question.
 2. **Cooldown hours** from the Decision rules cooldown table.
 3. **Cost of the urgent action** (sell/withdraw only):
-   - `taxable`: `gain = dollar_size − cost_basis_usd`; tax = gain × (LTCG rate if `holding_period_over_1yr` else `marginal_rate_pct`/100) (+ 3.8% NIIT if over threshold). If basis unknown → print the formula with `[need basis]`.
+   - `taxable`: `gain = dollar_size − cost_basis_usd`; tax = gain × (LTCG rate if `holding_period_over_1yr` else `marginal_rate_pct`/100) (+ 3.8% NIIT if over threshold). LTCG rate = the band of the `filing_status` table that `taxable_income_usd + gain` falls in (a gain that straddles a band edge is split at the edge); NIIT applies to `min(gain, max(0, magi_usd + gain − threshold))`. If basis unknown → print the formula with `[need basis]`; if `filing_status`, `taxable_income_usd` or `magi_usd` is missing → print the LTCG / NIIT line as a formula with `[need filing status / taxable income / MAGI]` and never assume the MFJ table.
    - `traditional_401k_or_ira`: tax = `dollar_size × marginal_rate_pct/100` + penalty `dollar_size × 10%` if `age` < 59½ (rule-of-55 exceptions noted); 401(k) cash withheld at 20%.
    - `roth`, `hsa`, `529`: name the specific non-qualified-withdrawal consequence (earnings taxed + 10% / 20% HSA / 10% 529 penalty) without a dollar figure unless earnings are known.
    - Wash-sale note if the urge includes re-buying within 30 days.

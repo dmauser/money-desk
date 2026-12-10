@@ -22,7 +22,7 @@ description: Underwrite an owner-occupied 2-4 unit (or single-family with ADU / 
 
 1. **Compute total PITI** for the building (Principal + Interest + Taxes + Insurance + PMI/MIP + HOA if any).
 2. **Compute rent income** from the non-owner units only (owner's unit = $0 — they live there).
-3. **Compute effective owner housing cost** = PITI + maintenance + vacancy reserve − rent income.
+3. **Compute effective owner housing cost** = PITI + owner-paid utilities + maintenance and capex reserves + vacancy reserve − rent income.
 4. **Compare to** what the owner would pay renting comparable space elsewhere. The delta is the house-hack value vs renting.
 5. **Stress test**: what if the rented units are vacant for 3 months? What if a unit takes a $5k turnover cost? Pass if liquid reserves ≥ 3 months of rent from the other units + $5,000; also show full PITI vs the rent-elsewhere baseline.
 6. **FHA-specific**: 3.5% down on a 2-4 unit, owner must occupy one unit for ≥ 12 months, MIP is **for the life of the loan** since 2013 — refinance to conventional after 20% equity to drop MIP. FHA self-sufficiency test on 3-4 unit (75% of rents must cover PITI).
@@ -35,7 +35,7 @@ description: Underwrite an owner-occupied 2-4 unit (or single-family with ADU / 
 - Effective monthly housing cost (vs rent-elsewhere baseline).
 - Vacancy stress-test result.
 - Loan-program comparison (FHA vs conventional vs VA) with all-in monthly cost and total 5-year cost of ownership.
-- Year-12 transition plan (refinance / keep / sell with §121).
+- Month-12 transition plan, once the occupancy requirement is met (refinance / keep / sell with §121).
 
 ## Citations / sources
 
@@ -82,6 +82,8 @@ Analysis only. Landlord-tenant law is state-specific; recommend local real-estat
 
 ### Calculation method
 
+> **Calculator:** `md_calc` → `loan_amortization` for every fixed-rate loan payment, balance and payoff time (step 1's `pi`; step 6's interest = 60 payments − principal repaid, using `balance_at_months` = [60]). Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
+
 Run steps 1–5 for each loan option; work in cents, report whole dollars.
 
 1. `loan = purchase_price × (1 − down_payment_pct/100) + upfront_fee_financed_usd`; `pi = PMT(rate/12, term × 12, −loan)`.
@@ -89,7 +91,7 @@ Run steps 1–5 for each loan option; work in cents, report whole dollars.
 3. `rent_income = Σ rented_units.monthly_rent_usd`; `vacancy_reserve = rent_income × vacancy_pct/100`.
 4. `effective_owner_cost = PITI + owner_paid_utilities_monthly_usd + maintenance_reserve + capex_reserve + vacancy_reserve − rent_income`.
 5. `house_hack_value = rent_elsewhere_monthly_usd − effective_owner_cost` (positive = cheaper than renting).
-6. **5-year cost of ownership** = down payment + `closing_costs_usd` + Σ over months 1–60 of (interest + taxes + insurance + mortgage insurance + HOA) − 60 × `rent_income` × (1 − vacancy_pct/100). Principal is excluded (it is equity).
+6. **5-year cost of ownership** = `closing_costs_usd` + `upfront_fee_financed_usd` + Σ over months 1–60 of (interest + taxes + insurance + mortgage insurance + HOA) − 60 × `rent_income` × (1 − vacancy_pct/100). The down payment and principal are excluded (both are equity, not cost), so a low-down-payment program does not win merely by putting less cash in; report `cash_to_close = down payment + closing_costs_usd` per option alongside.
 7. **Eligibility per option:** VA requires `va_eligible`; FHA on 3–4 units requires `0.75 × (rent_income + owner_unit_market_rent_usd) ≥ PITI`; loan ≤ `county_loan_limit_usd` when supplied. Ineligible options are listed with the reason and excluded.
 8. **Stress test:** `stress_cost = 3 × rent_income + 5,000`; pass if `owner_liquid_reserves_usd ≥ stress_cost`. Also report full PITI vs `rent_elsewhere_monthly_usd`.
 9. **Program pick:** lowest 5-year cost among eligible options; tie → lower PITI; tie → input order.
@@ -127,8 +129,8 @@ Evaluate top to bottom on the picked program; the first match wins.
 | **Effective owner cost** | |
 
 ## Loan program comparison
-| Program | Down payment | Loan | PITI | Effective owner cost | 5-yr cost of ownership | Eligible |
-|---|---|---|---|---|---|---|
+| Program | Down payment | Cash to close | Loan | PITI | Effective owner cost | 5-yr cost of ownership | Eligible |
+|---|---|---|---|---|---|---|---|
 
 ## Stress test
 {3-month vacancy + $5,000 turnover vs reserves; full PITI vs rent elsewhere}

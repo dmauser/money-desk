@@ -102,7 +102,10 @@ Compute in cents of USD after conversion; report whole dollars and percents to o
 3. **Emergency-fund currency.** Target currency = `residence_currency`. `misallocated_pct = (EF not in target) / total EF × 100`.
 4. **Bond currency check.** Bonds held in a currency other than `retirement_currency` (or `residence_currency` if retirement is `unknown`) → listed as FX exposure.
 5. **Transfer cost.** `annual_current = 12 × (monthly_volume_usd × spread_pct / 100 + transfers_per_month × fixed_fees_per_transfer_usd)`. If `alternative_quote`: `annual_alt` with the same formula; `saving = annual_current − annual_alt`.
-6. **Forward-hedge candidates:** each `future_liability` where currency ∉ income currencies, `due_date` is 90–365 days after `review_date`, and USD value ≥ 10% of annual income. If USD value > $250,000 or due > 365 days, mark "route to FX desk".
+6. **Future-liability classes** — only for a `future_liability` whose currency ∉ income currencies and whose USD value ≥ 10% of annual income (smaller ones get no action); each falls in exactly one class:
+   - **route to FX desk** — USD value > $250,000, or `due_date` more than 365 days after `review_date`;
+   - **forward-hedge candidate** — USD value ≤ $250,000 and `due_date` 90–365 days after `review_date`;
+   - **spot** — USD value ≤ $250,000 and `due_date` fewer than 90 days after `review_date`.
 
 ### Decision rules
 
@@ -111,13 +114,14 @@ Every matching row becomes an action; the first matching row is the headline. Ev
 | # | Condition | Action |
 |---|---|---|
 | 1 | Income or liability data missing | No analysis — ask |
-| 2 | A future liability > $250,000 or due > 365 days in a non-income currency | Route to a corporate-FX desk or FX-experienced advisor |
+| 2 | A future liability classed "route to FX desk" (step 6) | Route to a corporate-FX desk or FX-experienced advisor |
 | 3 | A forward-hedge candidate exists (step 6) | Lock a forward for up to 100% of that liability — never more |
-| 4 | `misallocated_pct > 0` | Move the emergency fund into `residence_currency` |
-| 5 | `saving ≥ max($100, 0.25% × 12 × monthly_volume_usd)` | Switch transfers to `alternative_quote.provider` |
-| 6 | No alternative quote and `spread_pct ≥ 1.0` | Get a quote from a low-spread provider (spread measured above 1%) |
-| 7 | `mismatch_pct ≥ 25` | Hold 12 months of each uncovered currency gap in that currency |
-| 8 | Otherwise | No change — exposure is matched |
+| 4 | A future liability classed "spot" (step 6) | Too close for a forward — convert at spot now and hold the amount in that currency until due |
+| 5 | `misallocated_pct > 0` | Move the emergency fund into `residence_currency` |
+| 6 | `saving ≥ max($100, 0.25% × 12 × monthly_volume_usd)` | Switch transfers to `alternative_quote.provider` |
+| 7 | No alternative quote and `spread_pct ≥ 1.0` | Get a quote from a low-spread provider (spread measured above 1%) |
+| 8 | `mismatch_pct ≥ 25` | Hold 12 months of each uncovered currency gap in that currency |
+| 9 | Otherwise | No change — exposure is matched |
 
 ### Output template
 

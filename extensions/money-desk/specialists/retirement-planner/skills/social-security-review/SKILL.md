@@ -74,6 +74,7 @@ Names match the `md_rp_skill_social_security_review` intake schema; extra keys f
 - `birth_date` — `YYYY-MM-DD`
 - `spouse_birth_date` — `YYYY-MM-DD` or null
 - `spouse_fra` — same format as `fra`
+- `spouse_longevity_outlook` — same values as `longevity_outlook`; optional (sets the survivor horizon in Decision rule 3; if absent the person's own outlook is used)
 - `expected_earnings_annual_usd` — number, wages / SE income in the years before FRA while claiming
 - `statement_date` — `YYYY-MM-DD` of the SSA statement
 
@@ -94,7 +95,7 @@ Names match the `md_rp_skill_social_security_review` intake schema; extra keys f
 
 ### Calculation method
 
-> **Calculator:** run steps 1–7 and the Decision rules with `md_calc` → `social_security` (`pia_estimate`, `fra`, `longevity_outlook`, `marital_status`, `spouse_pia`, `spouse_fra`, `still_working`, `expected_earnings_annual_usd`; add `spouse_longevity_outlook` if known). Run it once per spouse. Rule 4 (widowed switch strategy) and step 8 are done by hand. Use its numbers verbatim, tagged `[CALCULATED]`; the steps below define what it computes — work them by hand only if `md_calc` is unavailable.
+> **Calculator:** run steps 1–7 and the Decision rules with `md_calc` → `social_security` (`pia_estimate`, `fra`, `longevity_outlook`, `marital_status`, `spouse_pia`, `spouse_fra`, `still_working`, `expected_earnings_annual_usd`; add `spouse_longevity_outlook` if known). Run it once per spouse. Rule 2 (widowed switch strategy) and step 8 are done by hand. Use its numbers verbatim, tagged `[CALCULATED]`; the steps below define what it computes — work them by hand only if `md_calc` is unavailable.
 
 1. **Benefit factor** for claim at age-in-months `c`: `m = fra_months − c`. If `m > 0`: `factor = 1 − (min(m, 36) × 5/9 + max(0, m − 36) × 5/12) / 100`. If `m < 0`: `factor = 1 + (−m) × (2/3) / 100`, with `c` capped at 70 × 12. `benefit = round(pia × factor, 2)` per month, real dollars.
 2. **Claim ages evaluated:** 62 (62 × 12 months), FRA, 70. Optionally every whole age 62–70 in an appendix.
@@ -113,9 +114,9 @@ Claim-age recommendation per person — evaluate top to bottom; the first match 
 | # | Condition | Recommended claim age |
 |---|---|---|
 | 1 | `still_working` and earnings-test withholding ≥ 50% of the pre-FRA annual benefit | Not before FRA; then best of FRA / 70 through the longevity age |
-| 2 | Married / Widowed / Divorced (10+) and this person has the higher PIA | Best through the **longer** of the two spouses' longevity ages (survivor horizon) |
-| 3 | Married and this person has the lower PIA, and `spousal_excess > 0` | FRA (spousal benefit is not increased by delay) unless own-benefit best through own longevity age is 70 |
-| 4 | Widowed | Claim survivor and own benefit in the order that gives the higher cumulative total through the longevity age (switch strategy) |
+| 2 | Widowed | Claim survivor and own benefit in the order that gives the higher cumulative total through the longevity age (switch strategy) |
+| 3 | Married / Divorced (10+) and this person has the higher PIA | Best through the **longer** of the two spouses' longevity ages (survivor horizon; `spouse_longevity_outlook`, else the person's own) |
+| 4 | Married and this person has the lower PIA, and `spousal_excess > 0` | FRA (spousal benefit is not increased by delay) unless own-benefit best through own longevity age is 70 |
 | 5 | Otherwise | Best through own longevity age |
 
 ### Output template

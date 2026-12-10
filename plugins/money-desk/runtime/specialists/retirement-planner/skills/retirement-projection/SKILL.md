@@ -27,12 +27,12 @@ description: Project savings trajectory to a target retirement age using user in
    - Apply annual contribution (flat in real terms).
    - Employer match is already inside `annual_contribution`.
    - Apply expected real return.
-   - Account-by-account so tax treatment is preserved.
+   - One pooled balance (accounts are summed; the per-account split is shown only at retirement).
 3. **Forecast decumulation.** From retirement age to life-expectancy:
    - Subtract annual spend.
    - Add Social Security (start age modeled — 62 / 67 / 70).
    - Apply real return.
-   - Run through tax-aware withdrawal sequence (see `withdrawal_strategy`).
+   - No taxes are modelled here — `target_annual_spend` is the pre-tax equivalent; the tax-aware withdrawal sequence belongs to **Withdrawal Strategy**.
 4. **Result metrics:**
    - Terminal balance at planning age (positive = surplus, negative = shortfall).
    - Year of depletion (if any).

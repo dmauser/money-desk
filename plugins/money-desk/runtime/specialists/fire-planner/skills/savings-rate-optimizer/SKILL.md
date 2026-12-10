@@ -31,9 +31,9 @@ description: Show the user the savings-rate → years-to-FI curve (the Mr. Money
    - 75% → ~7 years
    - 80% → ~5.5 years
    Cite as: "Mr. Money Mustache, *The Shockingly Simple Math Behind Early Retirement*, 2012."
-2. **Show the second derivative.** Going from 10% → 25% saves ~19 years. Going from 70% → 80% saves only ~2 years. Diminishing returns matter — match the user's expectation.
+2. **Show the second derivative.** Going from 10% → 25% saves ~19 years. Going from 70% → 80% saves only ~3 years. Diminishing returns matter — match the user's expectation.
 3. **Anchor on the biggest three line items.** Housing, transport, food typically = 60–75% of household spend. The next 5% almost always comes from one of these three, not from a $4 coffee.
-4. **Income-side equally.** A $10k raise at 70% take-home + 100% saved = +$7k savings rate. A 1% lower fund fee = ~0.05% on a $500k portfolio = $250. Income > expense optimization for most users.
+4. **Income-side equally.** A $10k raise at 70% take-home + 100% saved = +$7k savings rate. A 0.05% lower fund fee on a $500k portfolio = $250/yr (a full 1% lower fee would be $5,000/yr — worth fixing). Income > expense optimization for most users.
 5. **Identify the realistic next-5% (and next-10%) moves.** Examples:
    - Refinance / restructure housing → see **Purchase Advisor / Refinance**.
    - Switch one car to used / kill the second car → **Purchase Advisor / Buy vs Lease**.
@@ -80,7 +80,7 @@ The MMM curve is an *envelope*, not a prediction. Real-life FI timelines also in
 - `spending_monthly_usd` — number
 - `top_categories` — list of `{ name, monthly_usd }` (housing, transport, food, healthcare, kids, lifestyle, …)
 - `candidate_moves` — list of `{ name, category, monthly_saving_usd, effort_tier (1|2|3), source }` — savings quantified from the user's own numbers or quotes
-- `income_levers` — list of `{ name, annual_take_home_increase_usd }` (raise, side income, spouse income, job change)
+- `income_levers` — list of `{ name, annual_take_home_increase_usd, effort_tier (1|2|3) }` (raise, side income, spouse income, job change); `effort_tier` defaults to 3
 - `rejected_moves` — list of strings
 - `hard_no` — list of strings
 - `current_portfolio_usd` — number (0 = curve from zero, as in the canonical table)
@@ -107,7 +107,7 @@ Real dollars, annual compounding, savings added at end of year.
 2. **Years to FI:** target `T = E / (WR / 100)`; smallest integer `n` with `P(1 + r)^n + S((1 + r)^n − 1)/r ≥ T`; cap 100 → "> 100". Report also the unrounded value via `NPER(r, −S, −P, T)` to one decimal.
 3. **The curve:** recompute years to FI at savings rates 10, 25, 40, 50, 65, 75, 80% with the same `r`, `WR`, `P = 0` (this reproduces the MMM table when `r = 5%`, `WR = 4%`; if the user's assumptions differ, label the column "your assumptions").
 4. **+5 pp / +10 pp:** new `S' = S + take_home × 12 × Δ/100`, `E' = E − take_home × 12 × Δ/100`; `years_saved = n − n'`.
-5. **Each candidate move** (excluding `rejected_moves` and anything matching `hard_no`): `Δsr = monthly_saving / take_home × 100`; `years_saved` via step 4 with the move's dollars (expense moves lower `E` too; income moves raise `S` only). `score = annual $ saving / effort_tier`.
+5. **Each candidate move and income lever** (excluding `rejected_moves` and anything matching `hard_no`; for an income lever `monthly_saving = annual_take_home_increase_usd / 12`): `Δsr = monthly_saving / take_home × 100`; `years_saved` via step 4 with the move's dollars (expense moves lower `E` too; income moves raise `S` only). `score = annual $ saving / effort_tier`.
 6. **Category shares:** `share = category monthly / spending × 100` for the top three by $.
 7. Rounding: cents internally; whole dollars; savings rate to one decimal; years to one decimal.
 

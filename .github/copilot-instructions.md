@@ -132,7 +132,11 @@ skill/role prompts referring to tools by their full id so both modes work.
     (`behavioral_assumptions_safe_defaults` for modelling defaults). When
     adding or changing a value in `data/facts-2026.json`, verify it against
     the primary source (IRS / SSA / CMS / FHFA / HHS), update `_source`,
-    and bump `_meta.last_verified`.
+    and bump `_meta.last_verified`. There is one file per tax year
+    (`facts-2027.json`, …) with the same keys; topics are named for their
+    own year but skills always reference the 2026 names, which the loader
+    maps. An unpublished figure is `null` and listed in
+    `_meta.not_yet_published` — never copy last year's value.
 16. **Only reference tools that exist.** Every `md_*` tool id written in
     markdown or registry text must be registered;
     `tests/tool-references.test.mjs` fails on unknown ids (CHANGELOGs are

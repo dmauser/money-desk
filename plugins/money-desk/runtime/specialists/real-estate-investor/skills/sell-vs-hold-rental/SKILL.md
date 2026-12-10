@@ -79,6 +79,8 @@ Analysis only. Strongly recommend a CPA familiar with real-estate dispositions b
 - `ordinary_marginal_rate_pct`, `state_tax_rate_pct` — numbers, %
 - `magi_excluding_sale_usd`, `taxable_income_excluding_sale_usd` — numbers
 - `annual_cash_flow_usd` — number, NOI − debt service − capex reserve (year 1)
+- `annual_rent_usd`, `annual_operating_expenses_usd` — numbers (optional; year-1 rent and operating expenses incl. capex reserve — supply both to grow rent and expenses separately)
+- `annual_depreciation_usd` — number; current yearly depreciation from the prior return's schedule (0 if fully depreciated)
 - `rent_growth_pct`, `expense_growth_pct`, `appreciation_pct` — numbers, % per year
 - `discount_rate_pct` — number, owner's required return
 - `alt_return_pct` — number, return on the redeployed proceeds
@@ -92,7 +94,7 @@ Analysis only. Strongly recommend a CPA familiar with real-estate dispositions b
 
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
-| Value, basis, depreciation, loan balance | **Ask — no default** (BPO/appraisal, settlement statement, prior returns) | — |
+| Value, basis, accumulated and annual depreciation, loan balance | **Ask — no default** (BPO/appraisal, settlement statement, prior returns) | — |
 | Selling cost % | **Ask — no default** | — |
 | Discount rate | **Ask**; if the user has none, use `alt_return_pct` | `[ASSUMPTION]` |
 | Alternative return | **Ask**; else `(1 + md_facts behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate) × (1 + .long_term_inflation_rate) − 1` | `[ASSUMPTION]` |
@@ -100,8 +102,8 @@ Analysis only. Strongly recommend a CPA familiar with real-estate dispositions b
 | Appreciation | **Ask**; else `(1 + md_facts real_estate_appreciation_long_term_real_rate) × (1 + long_term_inflation_rate) − 1` | `[ASSUMPTION]` |
 | Holding period | 10 years | `[ASSUMPTION]` |
 | Recapture rate | Ordinary rate capped at 25% (unrecaptured §1250) | IRC §1(h)(1)(E) |
-| LTCG brackets | `md_facts` → `income_tax_brackets_mfj_2026.ltcg_qualified_dividend_brackets_mfj`; `.ltcg_qualified_dividend_brackets_single` / `.ltcg_qualified_dividend_brackets_hoh` for other statuses | `[IRS 2026 limits]` |
-| NIIT threshold | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `.niit_threshold_single` | `[IRS 2026 limits]` |
+| LTCG brackets | `md_facts` → `income_tax_brackets_mfj_2026.ltcg_qualified_dividend_brackets_mfj`; `.ltcg_qualified_dividend_brackets_single` / `.ltcg_qualified_dividend_brackets_hoh` / `.ltcg_qualified_dividend_brackets_mfs` for other statuses | `[IRS 2026 brackets]` |
+| NIIT threshold | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `.niit_threshold_single` (`hoh` uses the single threshold; `mfs`: $125,000, statutory, IRC §1411(b) — not in md_facts) | `[IRS 2026 brackets]` |
 | Concentration threshold | Property equity > 30% of net worth (Workflow decision framework) | `[ASSUMPTION]` |
 | Exchange-option yield and appreciation | **Ask — no default**; without them the §1031 scenario is "Not computed" | — |
 
@@ -110,7 +112,7 @@ Analysis only. Strongly recommend a CPA familiar with real-estate dispositions b
 > **Calculators:** `md_calc` → `loan_amortization` for every fixed-rate loan payment, balance and payoff time; `md_calc` → `federal_income_tax` for ordinary tax, marginal rate and bracket headroom. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
 
 1. **Sell now:** `net_sale = current_value_usd × (1 − selling_cost_pct/100)`; `gross_cash = net_sale − loan_balance_usd`; `adjusted_basis = original_basis_usd + capital_improvements_usd − accumulated_depreciation_usd`; `gain = max(0, net_sale − adjusted_basis)`; `recapture = min(accumulated_depreciation_usd, gain)`; `recapture_tax = recapture × min(25, ordinary_marginal_rate_pct)/100`; `ltcg_tax` = (gain − recapture) taxed through the LTCG brackets stacked on `taxable_income_excluding_sale_usd + recapture`; `niit = 3.8% × min(gain, max(0, magi_excluding_sale_usd + gain − threshold))`; `state_tax = gain × state_tax_rate_pct/100`; `after_tax_cash = gross_cash − all four taxes`. **Sell PV = `after_tax_cash`.**
-2. **Hold:** for t = 1…N: `CF_t = annual_cash_flow_usd` grown by the rent/expense split (if only the net figure is given, grow it at `rent_growth_pct`); `time_cost_t = annual_hours_managing × hourly_value_usd`; year-N sale repeats step 1 with `value_N = current_value_usd × (1 + appreciation_pct/100)^N`, `loan_balance_N` from amortization, accumulated depreciation + N years of the current annual depreciation. **Hold PV = Σ (CF_t − time_cost_t)/(1 + d)^t + after_tax_cash_N/(1 + d)^N**, d = `discount_rate_pct/100`.
+2. **Hold:** for t = 1…N: `CF_t` = `annual_rent_usd` grown at `rent_growth_pct` − `annual_operating_expenses_usd` grown at `expense_growth_pct` − level debt service (year-1 debt service = `annual_rent_usd − annual_operating_expenses_usd − annual_cash_flow_usd`) when rent and expenses are supplied; if only the net figure is given, grow `annual_cash_flow_usd` at `rent_growth_pct` and say `expense_growth_pct` was not used; `time_cost_t = annual_hours_managing × hourly_value_usd`; year-N sale repeats step 1 with `value_N = current_value_usd × (1 + appreciation_pct/100)^N`, `loan_balance_N` from amortization, accumulated depreciation + N × `annual_depreciation_usd`. **Hold PV = Σ (CF_t − time_cost_t)/(1 + d)^t + after_tax_cash_N/(1 + d)^N**, d = `discount_rate_pct/100`.
 3. **§1031 (if `exchange_option`):** `E = gross_cash` (tax deferred); `CF_t = E × cash_yield_pct/100`; `E_N = E × (1 + exchange_option.appreciation_pct/100)^N`; tax at N = step-1 taxes today + (E_N − E) × (LTCG rate from step 1 + NIIT if applicable + state)/100; **1031 PV = Σ CF_t/(1 + d)^t + (E_N − tax_N)/(1 + d)^N** (no time cost for passive options).
 4. **10-year wealth** for display = PV × (1 + d)^N for each scenario.
 5. **Concentration** = (`current_value_usd − loan_balance_usd`) / `net_worth_usd` × 100, 1 decimal.

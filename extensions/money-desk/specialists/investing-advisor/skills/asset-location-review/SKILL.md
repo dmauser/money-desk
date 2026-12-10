@@ -52,7 +52,7 @@ description: Place each asset class in the most tax-efficient account type. Dist
 ## Notes
 
 - Asset location is downstream of asset allocation — set allocation FIRST.
-- Munis only make sense if marginal bracket × pre-tax yield > muni yield.
+- Munis only make sense if muni yield > taxable yield × (1 − marginal federal + state rate) — the same test as Determinism rules step 6.
 - "Analysis only. Not professional investment or tax advice."
 
 ## Determinism rules
@@ -63,6 +63,7 @@ description: Place each asset class in the most tax-efficient account type. Dist
 - `federal_marginal_rate_pct` — number (22 = 22%)
 - `state_marginal_rate_pct` — number
 - `ltcg_rate_pct` — number, federal rate on qualified dividends / long-term gains
+- `filing_status` — `mfj` | `single` | `hoh` | `mfs` (selects the bracket tables when a rate is derived)
 - `annual_contributions` — `{ taxable_usd, traditional_usd, roth_usd, hsa_usd }`
 
 ### Assumptions
@@ -71,7 +72,7 @@ description: Place each asset class in the most tax-efficient account type. Dist
 |---|---|---|
 | Holdings, account types, cost basis | **Ask — no default** | — |
 | Federal marginal rate | Derive from taxable income with `md_facts` → `income_tax_brackets_mfj_2026.brackets` (MFJ; other statuses: `.brackets_single` / `.brackets_hoh` / `.brackets_mfs`) | `[IRS 2026 brackets]` |
-| LTCG / qualified-dividend rate | `md_facts` → `income_tax_brackets_mfj_2026.ltcg_qualified_dividend_brackets_mfj` (MFJ only; else **Ask**) | `[IRS 2026 brackets]` |
+| LTCG / qualified-dividend rate | `md_facts` → `income_tax_brackets_mfj_2026.ltcg_qualified_dividend_brackets_mfj` (other statuses: `.ltcg_qualified_dividend_brackets_single` / `.ltcg_qualified_dividend_brackets_hoh` / `.ltcg_qualified_dividend_brackets_mfs`, chosen by `filing_status`) | `[IRS 2026 brackets]` |
 | State marginal rate | **Ask — no default** | — |
 | Distribution yield, qualified share per fund | Fund issuer page via `md_sources`; if not retrieved, `[UNSOURCED]` and exclude that holding from the drag total | `[UNSOURCED]` |
 | Future contributions | 0 per account | `[ASSUMPTION]` |
@@ -84,10 +85,10 @@ description: Place each asset class in the most tax-efficient account type. Dist
 2. **Tax-inefficiency rank** (fixed): 1 `reit`, `high_yield_bond`, `active_high_turnover` → 2 `corporate_bond` → 3 `treasury`, `tips` → 4 `cash` → 5 `us_equity_index` → 6 `intl_equity` → 7 `small_cap_em_tilt`. `muni_bond` is always placed in taxable.
 3. **Ideal placement** — fill capacities (each group's current total balance) in this order, keeping each asset class's total dollars fixed:
    1. `tax_deferred`: classes in rank order 1 → 7 until full.
-   2. `hsa`, then `roth`: remaining classes in reverse rank order 7 → 1 until full.
+   2. `hsa`, then `roth`: remaining classes in the order 7, 5, 6, 4, 3, 2, 1 until full — `us_equity_index` (5) goes in ahead of `intl_equity` (6) so international equity stays in taxable, where the foreign tax credit works (Workflow step 2).
    3. `taxable`: everything left.
    Ties inside a rank: larger dollar class first, then class name A–Z.
-4. **Annual tax drag (taxable holdings only)** per holding: `value × yield/100 × [q × (ltcg + state) + (1 − q) × (federal + state)] / 100`, where `q = qualified_dividend_share_pct / 100` (Treasuries: drop `state`; munis: 0). Compute for current and ideal placement; `drag_saving_usd = current − ideal`; also report as bps of the total portfolio.
+4. **Annual tax drag (taxable holdings only)** per holding: `value × yield/100 × [q × (ltcg + state) + (1 − q) × (federal + state)] / 100`, where `q = qualified_dividend_share_pct / 100` (`treasury` and `tips`: drop `state`; munis: 0). Compute for current and ideal placement; `drag_saving_usd = current − ideal`; also report as bps of the total portfolio.
 5. **Migration cost.** For each move that sells in taxable: `tax_cost_usd = max(0, value − cost_basis) × (ltcg + state)/100`. Moves inside tax-advantaged accounts and redirected contributions cost $0. `payback_years = tax_cost_usd / drag_saving_usd` for the taxable moves (∞ if saving ≤ 0).
 6. **Muni check** (only for taxable bond holdings): prefer munis if `muni_yield > taxable_yield × (1 − (federal + state)/100)`; yields from `md_sources`, else mark "not evaluated".
 7. Rounding: cents internally; report whole dollars, percents to one decimal, bps to whole numbers.

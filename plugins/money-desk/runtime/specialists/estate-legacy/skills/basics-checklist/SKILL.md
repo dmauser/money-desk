@@ -83,7 +83,7 @@ description: A one-page "estate hygiene basics" checklist — the minimum docume
 |---|---|---|
 | Document existence | `unsure` is scored as **missing** until the user confirms | `[ASSUMPTION]` |
 | Document date | Unknown date is scored as **outdated** | `[ASSUMPTION]` |
-| Federal estate-tax exemption | `md_facts` → `estate_and_gift_2026.lifetime_exemption_per_individual` (md_facts flags possible legislative change — verify via `md_sources`) | `[IRS Estate 2026]` |
+| Federal estate-tax exemption | `md_facts` → `estate_and_gift_2026.lifetime_exemption_per_individual` (permanent under OBBBA §70106 — $15M per person for 2026, inflation-indexed from 2027; no sunset) | `[IRS Estate 2026]` |
 | State estate / inheritance-tax threshold | Not in md_facts — look up via `md_sources` (state DoR), else tag `[UNSOURCED]` | `[UNSOURCED]` |
 | State intestacy rules, document formalities | Not computed — cite state statute or defer to the attorney | — |
 

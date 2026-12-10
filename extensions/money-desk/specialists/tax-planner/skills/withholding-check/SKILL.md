@@ -25,7 +25,7 @@ description: Project full-year federal tax liability vs YTD withholding from pay
 3. **Compute projected federal tax liability.** Apply current-year brackets. Add Additional Medicare (rate and thresholds per Determinism rules → Assumptions), NIIT (3.8% on investment income above the md_facts MAGI threshold). Subtract non-refundable credits (child tax credit, etc.).
 4. **Compute YTD federal withholding annualized.** Sum YTD withholding × (`pay_periods_per_year` / completed periods).
 5. **Compare and gap.**
-   - If projected refund ≥ $1,000 (Decision rule 5): refund coming. Reduce withholding (more allowances or lower extra-withholding on W-4) to put cash flow back in the user's pocket monthly.
+   - If projected refund ≥ $1,000 (Decision rule 6): refund coming. Reduce withholding (more allowances or lower extra-withholding on W-4) to put cash flow back in the user's pocket monthly.
    - If projected payments fall short of the liability: underpayment. Check safe-harbor (paid ≥100% of last year's liability, or 110% if AGI > $150k, OR ≥90% of current year). If safe-harbor is met, fine. If not, increase W-4 extra-withholding for remaining year OR make a Q4 estimated payment.
 6. **For self-employed users:** verify SE tax (2 × `social_security_2026.fica_employee_rate` up to `wage_base`, plus 2 × `medicare_employee_rate`, on 92.35% of net SE earnings) is being covered via estimates, and that quarterly estimates are on track.
 7. **Output recommendations.** Specific W-4 line changes or a $X quarterly estimated payment with the EFTPS / IRS Direct Pay path.
@@ -58,6 +58,7 @@ description: Project full-year federal tax liability vs YTD withholding from pay
 
 Names match the `md_tx_skill_withholding_check` intake schema; extra optional keys follow.
 
+- `tax_year` — integer; defaults to the current calendar year
 - `filing_status` — `Single` | `Married Filing Jointly` | `Married Filing Separately` | `Head of Household`
 - `ytd_gross_wages` — number, USD; pay-stub YTD gross (user)
 - `ytd_federal_withheld` — number, USD; YTD federal income tax withheld (user)
@@ -85,9 +86,9 @@ Names match the `md_tx_skill_withholding_check` intake schema; extra optional ke
 | Pay periods per year | Read from pay-stub frequency; if unknown, **Ask — no default** | `[USER-PROVIDED]` |
 | Standard deduction | `md_facts` → `income_tax_brackets_mfj_2026.standard_deduction_mfj` / `standard_deduction_single` / `standard_deduction_hoh` (MFS = `standard_deduction_single`) | `[IRS 2026 brackets]` |
 | Ordinary brackets — MFJ | `md_facts` → `income_tax_brackets_mfj_2026.brackets` | `[IRS 2026 brackets]` |
-| Ordinary brackets — Single / MFS / HoH | Single / HoH / MFS: `md_facts` → `income_tax_brackets_mfj_2026.brackets_single` / `.brackets_hoh` / `.brackets_mfs` | `[UNSOURCED]` |
+| Ordinary brackets — Single / MFS / HoH | Single / HoH / MFS: `md_facts` → `income_tax_brackets_mfj_2026.brackets_single` / `.brackets_hoh` / `.brackets_mfs` | `[IRS 2026 brackets]` |
 | Additional Medicare Tax rate | `md_facts` → `social_security_2026.additional_medicare_rate_above_threshold_mfj_250k`; thresholds $250,000 MFJ / $125,000 MFS / $200,000 other (statutory, not indexed) | `[SSA 2026]` |
-| NIIT threshold | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `niit_threshold_single`; rate 3.8% (statutory) | `[IRS 2026 brackets]` |
+| NIIT threshold | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `niit_threshold_mfs` / `niit_threshold_single` (single and HoH); rate 3.8% (statutory) | `[IRS 2026 brackets]` |
 | Child Tax Credit per child | `md_facts` → `credits_and_ira_phaseouts_2026.child_tax_credit_max_per_child`, `.child_tax_credit_refundable_max_per_child`, `.child_tax_credit_phaseout_start_mfj` / `_other` (credit falls `.child_tax_credit_phaseout_per_1000_over` dollars per $1,000 of MAGI above the start) | `[IRS credits & IRA phase-outs 2026]` |
 | Spouse's remaining-year wages and withholding | Annualized with the user's elapsed-period ratio (step 2) | `[ASSUMPTION]` |
 | Character of `other_income` | Taxed as ordinary income (no preferential LTCG / qualified-dividend rate) — conservative | `[ASSUMPTION]` |
@@ -108,10 +109,10 @@ Compute in cents; report whole dollars. md_facts rates are decimals (0.009 = 0.9
 4. **Taxable income.** `deduction = itemized_deductions_usd` if `expected_deduction` is Itemized **and** it exceeds the standard deduction, else the md_facts standard deduction for the filing status. `taxable = max(0, agi − deduction)`.
 5. **Regular tax.** Apply the bracket table for the filing status: for each bracket, `tax += rate × max(0, min(taxable, max) − min)` (a `null` max = no cap). If no bracket table is available for the filing status, stop here and report "liability not computable — bracket table unavailable".
 6. **Add-on taxes.** Additional Medicare = `rate × max(0, combined Medicare wages − threshold)` where combined Medicare wages = `ytd_gross_wages × ratio + spouse_ytd_wages × ratio + expected_discrete_income_usd` (pre-tax 401(k) does NOT reduce Medicare wages). NIIT = `0.038 × min(other_income, max(0, agi − niit_threshold))` (treats all `other_income` as net investment income — conservative).
-7. **Credits.** `ctc = dependents_under_17 × ctc_per_child`; `liability = max(0, regular_tax − ctc) + additional_medicare + niit`.
+7. **Credits.** `ctc = max(0, dependents_under_17 × ctc_per_child − phaseout_per_1000 × ceil(max(0, agi − phaseout_start) / 1000))` (`phaseout_start` = the MFJ key for Married Filing Jointly, the `_other` key otherwise); `liability = max(0, regular_tax − ctc) + additional_medicare + niit`.
 8. **Gap.** `gap = liability − proj_payments` (positive = balance due, negative = refund).
 9. **Safe harbor.** `prior_pct = 110%` if `prior_year_agi_usd > $150,000` ($75,000 if MFS), else `100%` (IRC §6654(d)(1)(C) — verify via IRS Pub 505). `required = min(0.90 × liability, prior_pct × prior_year_total_tax_usd)`; if prior-year tax is absent, `required = 0.90 × liability`. `shortfall = max(0, required − proj_payments)`.
-10. **W-4 adjustment.** If `pay_periods_remaining > 0`: `per_period = ceil(amount / pay_periods_remaining)` to the next whole dollar, where `amount` is `shortfall` (rule 3), `gap` (rule 4), or `min(−gap, proj_payments − required)` (rule 5, so the reduction never drops payments below the safe harbor). If `pay_periods_remaining = 0`, the action is a single 1040-ES payment of `amount` due by the next estimated-tax deadline.
+10. **W-4 adjustment.** If `pay_periods_remaining > 0`: `per_period = ceil(amount / pay_periods_remaining)` to the next whole dollar, where `amount` is `shortfall` (rule 4), `gap` (rule 5), or `min(−gap, proj_payments − required)` (rule 6, so the reduction never drops payments below the safe harbor). If `pay_periods_remaining = 0`, the action is a single 1040-ES payment of `amount` due by the next estimated-tax deadline.
 11. **Verification line.** Show the step-2 annualization and the step-8 subtraction with the actual numbers.
 
 ### Decision rules
@@ -122,10 +123,11 @@ Evaluate top to bottom; the first match wins.
 |---|---|---|
 | 1 | Step 1 or step 5 stopped | No recommendation — list the missing input |
 | 2 | Self-employment income is part of `other_income` | Run steps 1–11, then route SE tax to **Quarterly Estimated Taxes** (Self-Employed Planner) before acting |
-| 3 | `shortfall > 0` | Underpaid vs safe harbor — add `per_period` to W-4 Step 4(c) extra withholding (or one 1040-ES payment if no periods remain) |
-| 4 | `gap ≥ $1,000` (safe harbor met) | Safe harbor met — expect a balance due of $gap; optionally add `per_period` to W-4 Step 4(c) to avoid a lump sum |
-| 5 | `gap ≤ −$1,000` | Over-withheld — reduce W-4 Step 4(c) extra withholding (or raise Step 4(b) deductions) by `per_period` |
-| 6 | Otherwise (`−$1,000 < gap < $1,000`) | On track — no W-4 change |
+| 3 | `shortfall > 0` and `liability − proj_withholding < $1,000` | No penalty exposure — tax due after withholding is under $1,000 (IRC §6654(e)(1) de minimis — verify via IRS Pub 505); expect a balance due of $gap; no W-4 change needed |
+| 4 | `shortfall > 0` | Underpaid vs safe harbor — add `per_period` to W-4 Step 4(c) extra withholding (or one 1040-ES payment if no periods remain) |
+| 5 | `gap ≥ $1,000` (safe harbor met) | Safe harbor met — expect a balance due of $gap; optionally add `per_period` to W-4 Step 4(c) to avoid a lump sum |
+| 6 | `gap ≤ −$1,000` | Over-withheld — reduce W-4 Step 4(c) extra withholding (or raise Step 4(b) deductions) by `per_period` |
+| 7 | Otherwise (`−$1,000 < gap < $1,000`) | On track — no W-4 change |
 
 ### Output template
 

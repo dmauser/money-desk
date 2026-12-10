@@ -15,7 +15,7 @@ description: Surface what FAFSA and the CSS Profile actually count, compute appr
 - Parents' assets: cash, taxable brokerage, real estate equity (non-primary-residence), 529 accounts, business interest >$X depending on year.
 - Student's assets: bank accounts, UTMA/UGMA, student-owned 529 (less common).
 - Number of children expected to be in college simultaneously (post-FAFSA-Simplification this no longer gives a discount — flag this change).
-- Whether either parent is a small-business owner (rules changed for businesses < 100 employees).
+- Whether either parent owns a small business, family farm, or commercial fishing business (from award year 2026–27 these are excluded from FAFSA assets when they meet the exclusion test — see Notes).
 
 ## Workflow
 
@@ -25,7 +25,7 @@ description: Surface what FAFSA and the CSS Profile actually count, compute appr
 4. **Estimate student contribution.** Student income above the student income protection allowance (year-specific; SAI Formula Guide) assessed at 50%. Student assets assessed at 20% (much harsher than parent assets — flag the impact of UTMAs).
 5. **Compute SAI.** Sum the four contributions. Compare to the cost of attendance at target schools. Need-based aid potential = COA − SAI (subject to school's aid policy and resources).
 6. **Identify positioning levers.**
-   - **Shift student assets to parent assets** before filing (e.g., spend down a UTMA on legitimate kid expenses — bike, computer, summer-camp — *before* the base year).
+   - **Shift student assets to parent assets** before filing (e.g., spend down a UTMA on legitimate kid expenses — bike, computer, summer-camp — *before the FAFSA filing date*; assets are reported as of the day the form is filed, not the base year).
    - **Pay down debt** with non-retirement cash before filing (reduces countable assets).
    - **Max retirement contributions** in the base year (reduces AGI, moves assets to non-countable retirement).
    - **Time capital gains and Roth conversions** to avoid base years.
@@ -37,6 +37,7 @@ description: Surface what FAFSA and the CSS Profile actually count, compute appr
 - SAI formula cites the current FAFSA EFC/SAI Formula Guide (year-specific PDF from studentaid.gov).
 - Asset-protection allowance and income-protection allowance cite the year-specific tables.
 - Any school-specific aid claim cites that school's published methodology / Common Data Set.
+- Business / farm / fishing asset exclusion from 2026–27 cites P.L. 119-21 and the FSA electronic announcement "2026–27 FAFSA Form and Pell Grant Eligibility Updates" (Aug 15, 2025): https://fsapartners.ed.gov/knowledge-center/library/electronic-announcements/2025-08-15/2026-27-fafsa-form-and-pell-grant-eligibility-updates
 
 ## Deliverable shape
 
@@ -50,9 +51,9 @@ Markdown report `./money-desk/<CHILD>/aid-positioning-<YYYYMMDD>.md`:
 ## Notes
 
 - The 2024–25 FAFSA Simplification eliminated the "sibling discount" (used to divide SAI by # in college). This is the biggest change for multi-kid families and often shocks them.
-- Small-business and family-farm assets are now counted on FAFSA (used to be excluded). Cite this if relevant.
+- Small-business and family-farm assets: counted on FAFSA for award years 2024–25 and 2025–26 only. From award year 2026–27 (OBBBA, P.L. 119-21, effective July 1, 2026) the FAFSA again excludes a family farm on which the family resides, a family-owned and controlled small business with 100 or fewer full-time-equivalent employees, and a family-owned commercial fishing business. A farm the family does not live on, or a business over 100 employees, is still counted. Cite the FSA announcement in Required citations.
 - This skill does **not** estimate merit aid (non-need-based). Use each target school's Net Price Calculator for that.
-- 529 ownership: parent-owned counts as parent asset (5.64%); student-owned counts as student asset (20%) on FAFSA — but on the new FAFSA, the 529 *belongs* to the account owner regardless of beneficiary. Confirm with the plan.
+- 529 ownership: parent-owned counts as parent asset (5.64%). A 529 (or custodial 529) owned by a **dependent** student is also reported as a parent asset (5.64%) — Calculation step 2; only an **independent** student's own 529 is assessed as a student asset (20%). Confirm ownership with the plan.
 
 ## Determinism rules
 
@@ -64,6 +65,7 @@ Markdown report `./money-desk/<CHILD>/aid-positioning-<YYYYMMDD>.md`:
 - `base_year_untaxed_income_usd` — number (default 0)
 - `base_year_taxes_paid_usd` — number, federal income tax paid (Form 1040)
 - `parent_assets` — `{ cash_usd, taxable_investments_usd, non_primary_real_estate_equity_usd, business_farm_net_worth_usd, parent_owned_529_usd }`
+- `business_farm_excluded` — bool, the business / farm / fishing business meets the 2026–27 exclusion test (family farm the family lives on; family-owned and controlled business with ≤ 100 full-time-equivalent employees; family-owned commercial fishing business). Ask; ignored for award years before 2026–27
 - `primary_home_equity_usd`, `retirement_accounts_usd` — numbers (reported, not counted on FAFSA)
 - `student_income_usd` — number, student's base-year income
 - `student_assets` — `{ cash_usd, utma_ugma_usd, student_owned_529_usd }`
@@ -78,6 +80,7 @@ Markdown report `./money-desk/<CHILD>/aid-positioning-<YYYYMMDD>.md`:
 | Base-year income and assets | **Ask — no default** | — |
 | SAI allowance tables (income protection, employment expense, asset protection, state tax allowance, parent contribution schedule, student income protection allowance) | Year-specific — not in md_facts. Look up the SAI Formula Guide for the award year via `md_sources` (studentaid.gov); if unavailable, tag `[UNSOURCED]` and do not compute a full SAI | `[UNSOURCED]` until sourced |
 | Parent asset conversion rate | 12% of net worth after the asset-protection allowance, assessed through the contribution schedule (≈ 5.64% max) — statutory FAFSA Simplification Act formula | statute |
+| Business / farm / fishing assets | Award years 2024–25 and 2025–26: counted. Award year 2026–27 onward: excluded when `business_farm_excluded` is true (P.L. 119-21; FSA announcement of Aug 15, 2025 — see Required citations); if the user cannot say, **ask — no default** | statute |
 | Student asset rate | 20% | statute |
 | Student income rate | 50% of income above the student income protection allowance | statute |
 | FAFSA open date | `md_facts` → `fafsa_and_education_2026_27.fafsa_open_date` | `[FSA / Ed Dept 2026-27]` |
@@ -88,7 +91,7 @@ Markdown report `./money-desk/<CHILD>/aid-positioning-<YYYYMMDD>.md`:
 ### Calculation method
 
 1. **Award year** = `college_start_year`–(`college_start_year`+1). **Base year** = `college_start_year − 2`. List the base year for each of the student's expected years in college (start year + 0..3).
-2. **Countable parent assets (FAFSA)** = cash + taxable investments + non-primary real-estate equity + business/farm net worth + parent-owned 529 (+ student-owned 529, reported as a parent asset when the student is a dependent). Primary home equity and retirement accounts = 0.
+2. **Countable parent assets (FAFSA)** = cash + taxable investments + non-primary real-estate equity + business/farm net worth (set to 0 when the award year is 2026–27 or later and `business_farm_excluded` is true) + parent-owned 529 (+ student-owned 529, reported as a parent asset when the student is a dependent). Primary home equity and retirement accounts = 0.
 3. **Countable student assets** = cash + UTMA/UGMA.
 4. **Full SAI** (only when the year's tables are sourced): follow the SAI Formula Guide worksheet A line by line; SAI floor is −1,500. Otherwise report "SAI not computed — tables unsourced" and continue with steps 5–6.
 5. **Lever impact on SAI** (statutory rates; each computed independently):

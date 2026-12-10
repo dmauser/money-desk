@@ -116,7 +116,7 @@ Real dollars, annual compounding, `r = expected_real_return_pct / 100`, savings 
 5. **Flavors** (at each WR):
    - Lean: `lean_annual_spend × M` + healthcare layers; "Not applicable — no lean spend provided" if missing.
    - Chubby: `1.5 × lean target`; not applicable if lean missing.
-   - Fat: `max(target_annual_spend, 200000) × M`.
+   - Fat: `max(core, 200000) × M` + the same healthcare layers as the headline number (`core` from step 2).
    - Barista: `FIRE(WR) − part_time_income_annual × AF(r, part_time_years)`; not applicable if part-time income is 0.
    - Coast: `coast_needed_today = FIRE(headline WR) / (1 + r)^(coast_retirement_age − current_age)` (not `target_fi_age`: Coast means no more saving and retiring at a normal age); coast = `P ≥ coast_needed_today`, where `P = Σ buckets`.
 6. **Gap:** `gap(WR) = FIRE(WR) − P` (≤ 0 = reached).
@@ -141,7 +141,8 @@ Real dollars, annual compounding, `r = expected_real_return_pct / 100`, savings 
 | 1 | `gap(headline WR) ≤ 0` | FI reached at the headline WR |
 | 2 | Coast = true | Coast FI — current portfolio compounds to the target by `coast_retirement_age` without new savings |
 | 3 | Years to close ≤ `target_fi_age − current_age` | On pace for the target FI age |
-| 4 | Otherwise | Behind pace — route to Savings-Rate Optimizer |
+| 4 | `annual_savings_usd` not given | Pace not computed — annual savings not given |
+| 5 | Otherwise | Behind pace — route to Savings-Rate Optimizer |
 
 ### Output template
 

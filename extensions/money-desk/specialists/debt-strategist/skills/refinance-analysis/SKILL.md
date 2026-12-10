@@ -59,7 +59,7 @@ description: Evaluate refinancing a mortgage, auto loan, or personal loan: break
 
 ### Input keys
 
-- `loan_type` — `mortgage` | `auto` | `personal` | `heloc`
+- `loan_type` — `mortgage` | `auto` | `personal` | `heloc` | `federal_student` | `private_student`
 - `current` — `{ balance_usd, rate_pct, months_remaining, monthly_pi_usd, pmi_monthly_usd, prepayment_penalty_usd, is_arm (bool), arm_reset_yyyy_mm?, reset_rate_pct? }`
 - `proposed` — `{ rate_pct, term_months, closing_costs_usd, lender_credits_usd, pmi_monthly_usd, cash_out_usd, cash_in_usd, is_variable (bool) }`
 - `hold_months` — integer; how long the user expects to keep the loan / home / car
@@ -75,7 +75,7 @@ description: Evaluate refinancing a mortgage, auto loan, or personal loan: break
 | Hold period | **Ask — no default** | — |
 | Discount rate | The current loan's `rate_pct` | `[ASSUMPTION]` |
 | Mortgage-rate sanity check | `md_facts` → `behavioral_assumptions_safe_defaults.mortgage_rate_assumption_check_freddie_pmms` (compare the quote to the current PMMS via `md_sources`) | `[UNSOURCED]` until fetched |
-| Tax effect of interest | Ignored unless `itemizes` = true (then interest × marginal rate, with the cap in `md_facts` → `mortgage_and_real_estate_2026.mortgage_interest_deduction_cap_post_tcja`) | `[IRS 2026 limits]` |
+| Tax effect of interest | Ignored unless `itemizes` = true (then step 11's display-only note, with the cap in `md_facts` → `mortgage_and_real_estate_2026.mortgage_interest_deduction_cap_post_tcja`) | `[FHFA / IRS RE 2026]` |
 | ARM reset rate | **Ask — no default** | — |
 
 ### Calculation method
@@ -92,7 +92,8 @@ description: Evaluate refinancing a mortgage, auto loan, or personal loan: break
 8. **NPV** = −net upfront cost + Σ `monthly saving ÷ (1 + d/12)^t`, t = 1..min(hold_months, n), `d = discount_rate_pct/100`.
 9. **Term-match check:** if `term_months` > `months_remaining` + 12, rerun steps 2–8 with the shortest standard term ≥ `months_remaining` (mortgage: 180, 240, 300, 360; auto/personal: 36, 48, 60, 72) and show it alongside.
 10. **Sensitivity:** proposed rate −0.25 pp; closing costs +20%.
-11. **Rounding:** compute in cents; report whole dollars; months as integers.
+11. **Tax note** (only if `itemizes` = true and `loan_type` = `mortgage`; display only — it is not in the `refinance` calculator and never changes the verdict): `lost_deduction_value = max(0, lifetime_delta) × marginal_federal_rate_pct/100`, shown as "interest saved also reduces the mortgage-interest deduction by about this much over the loans' lives".
+12. **Rounding:** compute in cents; report whole dollars; months as integers.
 
 ### Decision rules
 
@@ -100,7 +101,7 @@ Evaluate top to bottom; the first match is the verdict.
 
 | # | Condition | Verdict |
 |---|---|---|
-| 1 | Federal student loan → private | Route to Student Loan Review (federal protections would be lost) |
+| 1 | `loan_type` = `federal_student` (federal student loan → private) | Route to Student Loan Review (federal protections would be lost) |
 | 2 | `hold_saving` ≤ 0 | Don't refinance |
 | 3 | Monthly saving > 0 and break-even months > `hold_months` | Don't refinance |
 | 4 | Monthly saving > 0 and break-even months > `hold_months` − 12 | Wait — marginal; re-quote if rates fall another 0.25 pp or costs drop |

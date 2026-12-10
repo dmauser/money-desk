@@ -77,7 +77,7 @@ If the user only has 1–2 months (`statement_window_months` < 3), run it but fl
 
 1. **Normalize.** One row per transaction: `date, account, merchant, amount_usd, source_category, category`. Compute in cents. Mask accounts to last-4.
 2. **Classify each row** in this order (first match wins):
-   1. **Internal transfer** — a debit and a credit of equal absolute amount between two `own_account_last4` accounts within 3 calendar days, or a credit-card payment from checking. Excluded from inflows and outflows (card purchases are counted on the card itself).
+   1. **Internal transfer** — a debit and a credit of equal absolute amount between two `own_account_last4` accounts within 3 calendar days, or a credit-card payment from checking when `has_credit_card_csv` = true. Excluded from inflows and outflows (card purchases are counted on the card itself). When `has_credit_card_csv` = false the card's purchases are not in the data, so each card payment is a **spending outflow** in category "Credit card — unitemized", and the report carries the data caveat "card spending not itemized — statements missing".
    2. **Savings transfer** — a debit to a savings / brokerage / retirement / HSA / 529 account that is not transferred back within the window. Not an outflow; it stays inside net.
    3. **Refund** — a credit from a merchant that also has debits in the window. Netted against outflows in the month received (not counted as income).
    4. **Pay deposit** — payroll credit. Inflow, tagged `pay`.
@@ -138,7 +138,7 @@ You earned **${inflows}**, spent **${outflows}**, saved **${net} ({window_saving
 {or "None"}
 
 ## Data caveats
-{small-sample flag, cash-only activity treated as $0, joint-account scope — or "None"}
+{small-sample flag, cash-only activity treated as $0, card spending not itemized, joint-account scope — or "None"}
 
 ## Recommendations
 1. {primary next step — decision rule # fired}

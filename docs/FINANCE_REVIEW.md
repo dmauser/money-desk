@@ -211,8 +211,8 @@ Evaluated per service, top to bottom; the first match is that service's action.
 | # | Condition | Action |
 |---|---|---|
 | 1 | Service has a `commitments` entry with `prepaid_through_yyyy_mm` in the future | Keep until term end — set a cancel-or-renew reminder 7 days before renewal |
-| 2 | Flag = Unknown, or "Possible annual — confirm" | Confirm — no action until the user identifies it |
-| 3 | Service is in `services_not_used` | Cancel |
+| 2 | Service is in `services_not_used` | Cancel |
+| 3 | Flag = Unknown, or "Possible annual — confirm" | Confirm — no action until the user identifies it |
 | 4 | Flag = Overlap and the service is not the one in `keep_in_overlap_group` (if none given: not the cheapest in the group) | Cancel (overlap) |
 | 5 | Service is internet, mobile phone, cable/satellite TV, satellite radio, or gym **and** annual cost ≥ $120 | Negotiate (call retention before cancelling) |
 | 6 | Otherwise | Keep |
@@ -260,10 +260,11 @@ Evaluate top to bottom; the first match wins.
 |---|---|---|
 | 1 | Step 1 or step 5 stopped | No recommendation — list the missing input |
 | 2 | Self-employment income is part of `other_income` | Run steps 1–11, then route SE tax to **Quarterly Estimated Taxes** (Self-Employed Planner) before acting |
-| 3 | `shortfall > 0` | Underpaid vs safe harbor — add `per_period` to W-4 Step 4(c) extra withholding (or one 1040-ES payment if no periods remain) |
-| 4 | `gap ≥ $1,000` (safe harbor met) | Safe harbor met — expect a balance due of $gap; optionally add `per_period` to W-4 Step 4(c) to avoid a lump sum |
-| 5 | `gap ≤ −$1,000` | Over-withheld — reduce W-4 Step 4(c) extra withholding (or raise Step 4(b) deductions) by `per_period` |
-| 6 | Otherwise (`−$1,000 < gap < $1,000`) | On track — no W-4 change |
+| 3 | `shortfall > 0` and `liability − proj_withholding < $1,000` | No penalty exposure — tax due after withholding is under $1,000 (IRC §6654(e)(1) de minimis — verify via IRS Pub 505); expect a balance due of $gap; no W-4 change needed |
+| 4 | `shortfall > 0` | Underpaid vs safe harbor — add `per_period` to W-4 Step 4(c) extra withholding (or one 1040-ES payment if no periods remain) |
+| 5 | `gap ≥ $1,000` (safe harbor met) | Safe harbor met — expect a balance due of $gap; optionally add `per_period` to W-4 Step 4(c) to avoid a lump sum |
+| 6 | `gap ≤ −$1,000` | Over-withheld — reduce W-4 Step 4(c) extra withholding (or raise Step 4(b) deductions) by `per_period` |
+| 7 | Otherwise (`−$1,000 < gap < $1,000`) | On track — no W-4 change |
 
 **Assumed defaults**
 
@@ -289,7 +290,7 @@ Evaluate top to bottom; the first match wins.
 | 4 | `margin ≤ 0` and `margin ≥ −10% × std` | Standard deduction; flag as "close" and list moves that could tip it (prepay property tax where allowed, bunch charitable) |
 | 5 | Otherwise | Standard deduction; skip itemized-doc collection |
 
-Above-the-line headroom items and eligible credits are listed under every row.
+Above-the-line headroom items, the step-5 senior / tips / overtime / car-loan deductions, the non-itemizer cash deduction (rows 3–5) and eligible credits are listed under every row.
 
 **Assumed defaults**
 
@@ -333,9 +334,9 @@ Each slice of the target is assigned in order (rules 1–3 decide vehicles, rule
 | 1 | AGI or giving target missing | No plan — ask |
 | 2 | `qcd > 0` | QCD for `qcd` dollars via direct trustee-to-charity transfer (counts toward `rmd_remaining_usd`) |
 | 3 | `stock > 0` | Give the selected long-term appreciated lots instead of cash for `stock` dollars |
-| 4 | `itemize_with_gift > std` | Give directly this year (cash for the remainder); no bunching needed |
-| 5 | `benefit_N* > 0` | Bunch `N*` years of giving into a DAF this year; standard deduction in the `N* − 1` off years |
-| 6 | Otherwise | No federal deduction benefit beyond the QCD — give cash as planned; note any sourced non-itemizer deduction |
+| 4 | `itemize_with_gift > std` and (`other_itemized_usd ≥ std` or `benefit_N* ≤ 0`) | Give directly this year (cash for the remainder); no bunching needed |
+| 5 | `benefit_N* > 0` | Bunch `N*` years of giving into a DAF this year (open one first if `has_daf = false`); standard deduction in the `N* − 1` off years |
+| 6 | Otherwise | No itemized benefit beyond the QCD — give cash as planned, directly to public charities, and claim the non-itemizer cash deduction (`nonitem`) |
 
 **Assumed defaults**
 
@@ -431,8 +432,8 @@ Per holding, top to bottom; first match wins.
 | # | Condition | Action |
 |---|---|---|
 | 1 | ER not retrieved | Flag "verify ER" — no recommendation |
-| 2 | ER ≤ 0.20, no 12b-1, no load | Keep |
-| 3 | Cheaper share class of the same fund available in the same account | Switch share class (no exposure change) |
+| 2 | Cheaper share class of the same fund available in the same account | Switch share class (no exposure change) |
+| 3 | ER ≤ 0.20, no 12b-1, no load | Keep |
 | 4 | Tax-advantaged account and `ER_old − ER_new ≥ 0.10` | Switch to substitute |
 | 5 | Taxable account and `payback_years ≤ 3` | Switch to substitute (specific-lot; losses first) |
 | 6 | Otherwise | Keep; direct new money to the substitute |
@@ -455,17 +456,17 @@ Allocation per goal by horizon — evaluate top to bottom; the first match wins.
 
 | # | Condition | Equity / Bond / Cash |
 |---|---|---|
-| 1 | `horizon_years < 3` | 0 / 0 / 100 (cash or Treasury bills) |
-| 2 | `3 ≤ horizon_years < 5` | 20 / 80 / 0 |
-| 3 | `5 ≤ horizon_years ≤ 10` | 30 / 70 / 0 (40 / 60 / 0 if `nice_to_have`) |
-| 4 | Retirement / FI goal with `horizon_years > 10` | Age rule from Assumptions |
+| 1 | `goal_type = retirement` (any horizon — the money is spent over decades, not on the target date) | Age rule from Assumptions |
+| 2 | `horizon_years < 3` | 0 / 0 / 100 (cash or Treasury bills) |
+| 3 | `3 ≤ horizon_years < 5` | 20 / 80 / 0 |
+| 4 | `5 ≤ horizon_years ≤ 10` | 30 / 70 / 0 (40 / 60 / 0 if `nice_to_have`) |
 | 5 | Otherwise (`horizon_years > 10`, non-retirement) | Age rule from Assumptions, capped at 80 / 20 / 0 |
 
 **Assumed defaults**
 
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
-| Long-horizon (> 10 y) equity % | Allocation Check age rule: conservative `100 − age`, moderate `110 − age`, aggressive `120 − age`; −10 if `drawdown_behavior = sold`; nearest 5 | `[ASSUMPTION: age-based rule]` |
+| Retirement / FI and long-horizon (> 10 y) equity % | Allocation Check age rule: conservative `100 − age`, moderate `110 − age`, aggressive `120 − age`; −10 if `drawdown_behavior = sold`; nearest 5 | `[ASSUMPTION: age-based rule]` |
 | Fund ER ceiling | 0.10% (index funds) | `[ASSUMPTION]` |
 | Rebalancing bands | 5 pp absolute or 20% relative, whichever is tighter | `[ASSUMPTION]` |
 
@@ -503,7 +504,7 @@ The skill presents a ranked shortlist; it never picks an institution. Evaluate t
 |---|---|---|
 | 1 | No live rate source reachable | Stop — tell the user; no figures |
 | 2 | Fewer than 1 product passes the filter | Relax constraints list: show which filter removed the most products; ask the user which to relax |
-| 3 | After-tax $ pickup of the #1 ranked option < $100/yr | "Current account is within $100/yr of the best eligible option — switching is optional" |
+| 3 | After-tax (pre-tax if a marginal rate is missing) $ pickup of the #1 ranked option < $100/yr | "Current account is within $100/yr of the best eligible option — switching is optional" |
 | 4 | `amount_usd` > insured limit and #1 is a deposit product | Shortlist + "split across institutions or use a network-sweep program" |
 | 5 | Otherwise | Shortlist ranked by after-tax yield; #1 flagged as highest after-tax yield, user chooses |
 
@@ -553,7 +554,7 @@ Evaluate top to bottom; the first match is the headline.
 |---|---|---|
 | 1 | Current contribution < `match_cap_pct` | First action: raise the election to at least `match_cap_pct` |
 | 2 | `high_interest_debt = true` | Match + HSA only; extra cash to Debt Strategist |
-| 3 | Waterfall total exceeds cash available | Ramp plan (step 6) |
+| 3 | Target total of buckets 1–6 exceeds `annual_budget` | Ramp plan (step 6) |
 | 4 | Otherwise | Full waterfall |
 
 **B. Traditional vs Roth (401(k) dollars)** — first match wins.
@@ -616,9 +617,9 @@ Claim-age recommendation per person — evaluate top to bottom; the first match 
 | # | Condition | Recommended claim age |
 |---|---|---|
 | 1 | `still_working` and earnings-test withholding ≥ 50% of the pre-FRA annual benefit | Not before FRA; then best of FRA / 70 through the longevity age |
-| 2 | Married / Widowed / Divorced (10+) and this person has the higher PIA | Best through the **longer** of the two spouses' longevity ages (survivor horizon) |
-| 3 | Married and this person has the lower PIA, and `spousal_excess > 0` | FRA (spousal benefit is not increased by delay) unless own-benefit best through own longevity age is 70 |
-| 4 | Widowed | Claim survivor and own benefit in the order that gives the higher cumulative total through the longevity age (switch strategy) |
+| 2 | Widowed | Claim survivor and own benefit in the order that gives the higher cumulative total through the longevity age (switch strategy) |
+| 3 | Married / Divorced (10+) and this person has the higher PIA | Best through the **longer** of the two spouses' longevity ages (survivor horizon; `spouse_longevity_outlook`, else the person's own) |
+| 4 | Married and this person has the lower PIA, and `spousal_excess > 0` | FRA (spousal benefit is not increased by delay) unless own-benefit best through own longevity age is 70 |
 | 5 | Otherwise | Best through own longevity age |
 
 **Assumed defaults**
@@ -644,7 +645,7 @@ Claim-age recommendation per person — evaluate top to bottom; the first match 
 | 4 | Projected RMDs push MAGI into a higher IRMAA tier than today | Flag IRMAA; QCDs (if 70½+ and giving > 0) before conversions |
 | 5 | Otherwise | Take RMDs as scheduled; no conversions |
 
-**B. Conversion target bracket** — fill to the top of the highest ordinary bracket whose rate is strictly below the projected marginal rate in the first RMD year with no conversions (if that projected rate is the lowest bracket, fill only the standard deduction). If the target rate ≤ the current year's marginal rate, convert $0 that year.
+**B. Conversion target bracket** — fill to the top of the highest ordinary bracket whose rate is strictly below the projected marginal rate in the first RMD year with no conversions (if that projected rate is the lowest bracket, fill only the standard deduction). If the target rate < the current year's marginal rate before conversions, convert $0 that year (when the two are equal, fill the rest of the current bracket).
 
 **Assumed defaults**
 
@@ -687,7 +688,7 @@ Evaluate top to bottom; the first match is the verdict.
 
 | # | Condition | Verdict |
 |---|---|---|
-| 1 | Federal student loan → private | Route to Student Loan Review (federal protections would be lost) |
+| 1 | `loan_type` = `federal_student` (federal student loan → private) | Route to Student Loan Review (federal protections would be lost) |
 | 2 | `hold_saving` ≤ 0 | Don't refinance |
 | 3 | Monthly saving > 0 and break-even months > `hold_months` | Don't refinance |
 | 4 | Monthly saving > 0 and break-even months > `hold_months` − 12 | Wait — marginal; re-quote if rates fall another 0.25 pp or costs drop |
@@ -725,7 +726,7 @@ Evaluate top to bottom; the first match is the verdict.
 | B3 | Net value < 0 and (oldest open card, or closing pushes aggregate utilization ≥ 30%, or `planned_credit_application_within_6_months`) | Keep for now — ask for a retention offer; revisit after the application / once utilization allows |
 | B4 | Otherwise | Close |
 
-**C. New card** — recommend only if A4 applied, `planned_credit_application_within_6_months` = false, the welcome bonus's minimum spend fits the user's existing spend in the window, and first-year (bonus + rewards − fee) beats the best existing card on that spend by ≥ $200; otherwise "No new card".
+**C. New card** — recommend only if `candidate_card` is supplied, A4 applied, `planned_credit_application_within_6_months` = false, the welcome bonus's minimum spend fits the user's existing spend in the window, and first-year (bonus + rewards − fee) beats the best existing card on that spend by ≥ $200; otherwise "No new card".
 
 **Assumed defaults**
 
@@ -744,11 +745,11 @@ Evaluate top to bottom; the first match is the verdict.
 | # | Condition | Path |
 |---|---|---|
 | A1 | PSLF on track (step 4) | PSLF via the lowest-payment qualifying IDR plan; minimum payments only; annual employment certification |
-| A2 | IDR parameters sourced and IDR total paid ≤ 90% of standard 10-year total paid | IDR — name the plan |
+| A2 | Income-driven math run (step 3) and income-driven total paid + `forgiveness_tax` ≤ 90% of Standard total paid | Income-driven — name the plan (RAP or the legacy plan) |
 | A3 | No PSLF track, `income_stable` = true, private quote ≥ 1.00 pp below the federal weighted rate | Refinance quote is valid — present the protections lost (IDR, PSLF, deferment, death/disability discharge); user decides |
-| A4 | Otherwise | Standard 10-year (or the user's current plan if it pays off sooner) |
+| A4 | Otherwise | Standard (10-year, or Tiered Standard for loans disbursed on or after July 1, 2026) — or the user's current plan if it pays off sooner |
 
-**B. Extra cash** (for any loan not on a forgiveness path) — evaluate top to bottom.
+**B. Extra cash** (per loan) — evaluate top to bottom.
 
 | # | Condition | Extra cash goes to |
 |---|---|---|
@@ -757,14 +758,13 @@ Evaluate top to bottom; the first match is the verdict.
 | B3 | `rate_pct` ≤ 5.00 | Minimum payment; invest the surplus |
 | B4 | Otherwise (5–7%) | Split 50 / 50 between prepaying and investing |
 
-**C. Private loans** — rate ≥ 7.00 and a refi quote ≥ 1.00 pp lower → refinance; rate ≥ 7.00 without a better quote → prepay per B2; otherwise keep.
+**C. Private loans** — a refi quote ≥ 1.00 pp below the loan's rate → refinance (private-to-private loses no federal protection; confirm fees via Refinance Analysis); otherwise rate ≥ 7.00 → prepay per B2; otherwise keep.
 
 **Assumed defaults**
 
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
 | Income growth | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_inflation_rate` (flat real income) | `[ASSUMPTION]` |
-| Expected investment return (payoff vs invest) | `(1 + long_term_equity_real_return_rate)(1 + long_term_inflation_rate) − 1` from `md_facts` → `behavioral_assumptions_safe_defaults` | `[ASSUMPTION]` |
 
 ## Credit & Identity
 
@@ -831,7 +831,7 @@ Evaluate top to bottom; the first match is the next step.
 | 1 | The item is accurate per the user's own records | Do not draft — accurate items are verified and stay |
 | 2 | `dispute_ground` = `not_mine` | Draft letter + start Identity Theft Response |
 | 3 | `dispute_ground` = `inaccurate` and no `supporting_docs` | Ask for documentation before drafting; if the user insists, draft and flag "weak" |
-| 4 | Bureau result = verified, and no MOV request yet | Request the method of verification |
+| 4 | `bureau_result = verified`, and no `mov_request_date` yet | Request the method of verification |
 | 5 | MOV received and the user has new evidence | Re-dispute with the new evidence |
 | 6 | No bureau response by `response_due` | CFPB complaint |
 | 7 | Otherwise | Draft letter (+ furnisher letter per step 6), send by `send_method` |
@@ -879,7 +879,7 @@ Evaluate top to bottom; the first match is the recommendation. `base_gap` = Base
 | 1 | A required input is missing (step 13) | No recommendation — list the missing inputs |
 | 2 | No plan remains after exclusions | No recommendation — every option fails a must-have provider/drug |
 | 3 | Only 1 plan remains | That plan |
-| 4 | Marketplace shopper with `fpl_pct ≤ 250` and a Silver option is quoted | The lowest-Base Silver plan (CSR applies only to Silver) |
+| 4 | Marketplace shopper with `100 ≤ fpl_pct ≤ 250` and a Silver option is quoted | The lowest-Base Silver plan (CSR applies only to Silver) |
 | 5 | `base_gap ≤ max($250, 2% of the 1st-ranked plan's Base net cost)` | The plan with the lower High (worst-case) net cost; tie → 1st-ranked |
 | 6 | Otherwise | The 1st-ranked (lowest Base net cost) plan |
 
@@ -938,13 +938,14 @@ Evaluate top to bottom; the first match is the funding recommendation (per perso
 | # | Condition | Recommendation |
 |---|---|---|
 | 1 | State cost data missing | No recommendation — collect cost data |
-| 2 | `health = cognitive_impairment` and `investable_assets_usd < Base net liability` | Medicaid planning with an elder-law attorney |
-| 3 | `health = cognitive_impairment` | Self-insure (insurance is not available); plan the asset drawdown |
-| 4 | Self-insurance multiple ≥ 5.0 and `comfortable_spending_principal` | Self-insure |
-| 5 | `investable_assets_usd < Base net liability` (multiple < 1.0) | Medicaid planning with an elder-law attorney; a Partnership policy if `partnership_state` and premium is affordable |
-| 6 | `health = below_average` | Annuity + LTC (simplified underwriting) — get quotes |
-| 7 | `cash_earmarked_for_heirs_usd ≥ hybrid_single_premium_quote_usd` (quote supplied) | Hybrid life + LTC |
-| 8 | Otherwise | Traditional LTC insurance (Partnership-qualified if `partnership_state`); minimum features: 3–5 yr benefit, 90-day elimination, 3–5% compound inflation |
+| 2 | Base net liability = 0 (step 4 reports "fully covered") | Existing coverage meets the Base scenario — no new purchase; show the High-scenario net liability as the residual risk |
+| 3 | `health = cognitive_impairment` and `investable_assets_usd < Base net liability` | Medicaid planning with an elder-law attorney |
+| 4 | `health = cognitive_impairment` | Self-insure (insurance is not available); plan the asset drawdown |
+| 5 | Self-insurance multiple ≥ 5.0 and `comfortable_spending_principal` | Self-insure |
+| 6 | `investable_assets_usd < Base net liability` (multiple < 1.0) | Medicaid planning with an elder-law attorney; a Partnership policy if `partnership_state` and premium is affordable |
+| 7 | `health = below_average` | Annuity + LTC (simplified underwriting) — get quotes |
+| 8 | `cash_earmarked_for_heirs_usd ≥ hybrid_single_premium_quote_usd` (quote supplied) | Hybrid life + LTC |
+| 9 | Otherwise | Traditional LTC insurance (Partnership-qualified if `partnership_state`); minimum features: 3–5 yr benefit, 90-day elimination, 3–5% compound inflation |
 
 Couples: when `persons_to_plan_for = 2` and the budget covers only one policy, insure the younger / female spouse first (longer expected care need).
 
@@ -1040,8 +1041,8 @@ Evaluate top to bottom; the first match is the recommendation.
 |---|---|---|
 | 1 | A required input is missing | No recommendation — list the missing inputs |
 | 2 | `dependents_ages = none`, `mortgage_balance = 0`, `other_debt = 0`, `spouse_income ≥ annual_income` and `permanent_need_reason = none` | No income-replacement need; final expenses only (`max(0, final expenses − existing_coverage)`) |
-| 3 | Gap ≤ 0 | Existing coverage is sufficient; if group coverage is needed to reach it (step 8 gap > 0), recommend portable term for that gap |
-| 4 | `permanent_need_reason ≠ none` | Term for the gap at the step-7 length, **and** refer the permanent-need portion to a fee-only advisor / estate attorney |
+| 3 | `permanent_need_reason ≠ none` | Term for the gap at the step-7 length (no new term if Gap ≤ 0), **and** refer the permanent-need portion to a fee-only advisor / estate attorney |
+| 4 | Gap ≤ 0 | Existing coverage is sufficient; if group coverage is needed to reach it (step 8 gap > 0), recommend portable term for that gap |
 | 5 | Otherwise | Level term: face = recommended face, term = step-7 length |
 
 Smoker or `Below average` health does not change the face amount; it adds the note "expect rated premiums; re-quote after 12 months tobacco-free" (smoker).
@@ -1091,17 +1092,18 @@ Evaluate top to bottom; the first match is the overall verdict.
 | # | Condition | Verdict |
 |---|---|---|
 | 1 | No accounts supplied | No audit — build the inventory first |
-| 2 | Any Critical finding | **Urgent** — file updated forms within 30 days, Critical items first |
-| 3 | Any High finding | **Update** — file forms within 90 days; route trust items to an estate attorney |
-| 4 | Any Medium finding | **Tidy up** at the next annual review |
-| 5 | Otherwise | **Current** — no changes; re-check after the next life event |
+| 2 | Any Critical finding | **Urgent** — file updated forms within 7 days, Critical items first |
+| 3 | Any High finding | **Update** — file forms within 30 days; route trust items to an estate attorney |
+| 4 | Any Medium finding | **Tidy up** — update within 90 days |
+| 5 | Any Low finding | **Re-confirm** at the custodian at the next annual review |
+| 6 | Otherwise | **Current** — no changes; re-check after the next life event |
 
 **Assumed defaults**
 
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
 | Minor | Beneficiary age < 18 (age of majority varies by state; `[UNSOURCED]` for 19/21 states unless sourced) | `[ASSUMPTION]` |
-| Stale-review threshold | `last_updated_yyyy_mm` more than 5 years before the review date | `[ASSUMPTION]` |
+| Stale-review threshold | `last_updated_yyyy_mm` more than 5 years before the review date → Medium; more than 12 months → Low | `[ASSUMPTION]` |
 
 ## Estate & Legacy
 
@@ -1140,8 +1142,8 @@ Applied to the household's highest account severity; evaluate top to bottom; the
 | # | Condition | Recommendation |
 |---|---|---|
 | 1 | No accounts supplied | No audit — ask for the account list |
-| 2 | Any Critical | Update those designations within 7 days; Critical items listed first |
-| 3 | Any High | Update within 30 days; trust / minor / ERISA consent items to attorney |
+| 2 | Any Critical | Update those designations within 7 days; Critical items listed first (ERISA spousal-consent items to the plan administrator / attorney) |
+| 3 | Any High | Update within 30 days; trust / minor items to attorney |
 | 4 | Any Medium | Update within 90 days |
 | 5 | Any Low | Re-confirm at the custodian at the next annual review |
 | 6 | Otherwise | No changes — re-audit in 12 months or after any life event |
@@ -1214,7 +1216,7 @@ Overall plan; evaluate top to bottom; the first match wins. Annual-exclusion and
 | 2 | Step 5 gives negative remaining exemption | Stop — gift tax due; CPA / estate attorney before any further gift |
 | 3 | `fed_excess > 0` or `state_excess > 0` | Estate-reduction gifting: use full exclusions + superfunding; gift high-growth assets; refer to estate attorney for SLAT / GRAT / IDGT review |
 | 4 | State exposure "unknown" and the state has an estate or inheritance tax | Source the state threshold before large gifts; proceed with exclusion-only gifts |
-| 5 | Any appreciated asset with `step_up_saving > gift_saving` | Hold those assets for step-up; gift cash or high-basis assets instead |
+| 5 | Any appreciated asset whose step-7 decision is **hold** | Hold those assets for step-up; gift cash or high-basis assets instead (assets with decision **gift** are still gifted) |
 | 6 | Otherwise | Exclusion-based gifting only; no lifetime-exemption use needed |
 
 **Assumed defaults**
@@ -1425,7 +1427,7 @@ Evaluate top to bottom; the first match is the primary next step.
 
 | # | Condition | Next step |
 |---|---|---|
-| 1 | `credit_card_balance` > 0 | Debt Strategist — carried card balance first |
+| 1 | `credit_card_balance` > 0 and `carries_card_balance` = true | Debt Strategist — carried card balance first |
 | 2 | `net_worth` < 0 | Debt Strategist + Budget Coach |
 | 3 | `monthly_essentials_usd` not supplied, or `cash_months` < 3 | Emergency Fund Assessment |
 | 4 | Any concentration flag (single item > 25% of NW, excluding the primary home) | Investing Advisor — concentration review |
@@ -1461,9 +1463,10 @@ Evaluate top to bottom; the first match is the primary next step.
 |---|---|---|
 | B1 | `high_interest_debt_usd` > 0 and `current_balance` < $2,000 | Build starter EF to $2,000 → route high-interest debt to Debt Strategist → then full EF |
 | B2 | `high_interest_debt_usd` > 0 and `current_balance` ≥ $2,000 and gap > 0 | Hold the EF; extra cash to debt payoff first (Debt Strategist), then resume build-up |
-| B3 | gap > 0 | Build up — contribution and months-to-target per step 4 |
-| B4 | `current_balance` > 1.5 × `target_usd` | Over-funded — deploy `excess_usd` (Goal-Based Savings Plan / Investing Advisor) |
-| B5 | Otherwise | Fully funded — maintain; re-place per step 7 if the current account is not the top option |
+| B3 | `high_interest_debt_usd` > 0 (gap ≤ 0) | EF is at or above target — keep `target_usd`; put every dollar above it toward the high-interest debt (Debt Strategist) before any investing |
+| B4 | gap > 0 | Build up — contribution and months-to-target per step 4 |
+| B5 | `current_balance` > 1.5 × `target_usd` | Over-funded — deploy `excess_usd` (Goal-Based Savings Plan / Investing Advisor) |
+| B6 | Otherwise | Fully funded — maintain; re-place per step 7 if the current account is not the top option |
 
 **Assumed defaults**
 
@@ -1497,7 +1500,7 @@ Evaluate top to bottom; the first match is the plan verdict.
 | Inflation | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_inflation_rate` (decimal) | `[ASSUMPTION]` |
 | Equity real return | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate` | `[ASSUMPTION]` |
 | Bond real return | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_bond_real_return_rate` | `[ASSUMPTION]` |
-| Cash yield (< 24-month goals) | Look up via `md_sources` / deposit-rate policy; if unavailable, 0% real (cash = inflation) | `[ASSUMPTION]` |
+| Cash yield (< 36-month goals) | Look up via `md_sources` / deposit-rate policy; if unavailable, 0% real (cash = inflation) | `[ASSUMPTION]` |
 
 ### Sinking Funds Setup
 
@@ -1543,7 +1546,7 @@ Evaluate top to bottom; the first match wins.
 | 1 | Net SE income / W-2 wages or age missing | No recommendation — ask |
 | 2 | `non_spouse_employees > 0` and `≤ 100` | SIMPLE IRA (cheapest employee coverage); SEP as alternative; Solo 401(k) ineligible |
 | 3 | `non_spouse_employees > 100` | Out of scope — refer to a plan consultant |
-| 4 | `net_se_income_usd ≥ $300,000` and `age ≥ 45` and `income_stable_3yr = true` | Solo 401(k) **plus** Cash Balance plan — get an actuary quote |
+| 4 | `net_se_income_usd` (S-corp: `s_corp_w2_wages_usd`) `≥ $300,000` and `age ≥ 45` and `income_stable_3yr = true` | Solo 401(k) **plus** Cash Balance plan — get an actuary quote |
 | 5 | `wants_roth = true` | Solo 401(k) with Roth deferrals |
 | 6 | `solo_total > sep_total` | Solo 401(k) |
 | 7 | Otherwise (`solo_total ≤ sep_total`) | SEP IRA — same capacity, no 5500-EZ |
@@ -1655,7 +1658,7 @@ Evaluate top to bottom; first match wins within each table.
 
 | # | Condition | Priority action |
 |---|---|---|
-| 1 | Days since event > window and baby not yet on a plan | Window missed — call HR/carrier today; next path is open enrollment |
+| 1 | Days since event > window and `baby_enrolled = false` | Window missed — call HR/carrier today; next path is open enrollment |
 | 2 | Phase = Day 0–30 | Add baby to health plan + FSA/DCFSA change first |
 | 3 | Phase = Pre-arrival and (`has_will = false` or `has_guardian_named = false`) | Guardian designation first (Basics Checklist) |
 | 4 | Phase = Pre-arrival | Term-life quotes for both parents (incl. stay-at-home parent) |
@@ -1668,7 +1671,7 @@ Evaluate top to bottom; first match wins within each table.
 
 | # | DCFSA | |
 |---|---|---|
-| 1 | `dcfsa_offered` and `both_parents_work` and `childcare_annual_usd` > 0 | Enroll at the step-4 amount |
+| 1 | `dcfsa_offered` and DCFSA eligible (step 4) and `childcare_annual_usd` > 0 | Enroll at the step-4 amount |
 | 2 | Otherwise | Do not enroll; note Child & Dependent Care Credit instead |
 
 **Assumed defaults**
@@ -1694,7 +1697,7 @@ Evaluate top to bottom; first match wins.
 
 Cash-out is never a recommendation from this table. Roth 401(k) dollars follow the same row into the Roth side (Roth IRA or new Roth 401(k)).
 
-| # | Other flags | Action |
+| # | Other flags (evaluate every row — more than one can fire; row 3 only if none does) | Action |
 |---|---|---|
 | 1 | Concentration > 10% | Flag concentration risk; route to Investing Advisor |
 | 2 | `old_state` ≠ `new_state` | Withholding Check with both states before day 7 |
@@ -1714,11 +1717,15 @@ Evaluate top to bottom; first match wins within each table.
 
 | # | Condition | Recommendation |
 |---|---|---|
-| 1 | `phase = pre_approval` and `credit_score` < 760 (or null) | Run Score Improvement Plan (Credit) before rate shopping |
-| 2 | Evaluated price > affordability ceiling | Do not proceed at this price; show the ceiling and the payment gap |
-| 3 | Cash gap < 0 | Under-cashed — run Goal-Based Savings Plan; state the $ shortfall |
-| 4 | `down_payment_pct` < 20 | Proceed with PMI; show PMI $/mo and the 80% / 78% LTV removal dates |
-| 5 | Otherwise | Proceed at or below the ceiling |
+| 1 | Evaluated price > affordability ceiling | Do not proceed at this price; show the ceiling and the payment gap |
+| 2 | Cash gap < 0 | Under-cashed — run Goal-Based Savings Plan; state the $ shortfall |
+| 3 | `down_payment_pct` < 20 | Proceed with PMI; show PMI $/mo and the 80% / 78% LTV removal dates |
+| 4 | Otherwise | Proceed at or below the ceiling |
+
+| # | Credit flag (independent — evaluated in addition to the table above) | |
+|---|---|---|
+| 1 | `phase = pre_approval` and `credit_score` < 760 (or null) | Also run Score Improvement Plan (Credit) before rate shopping |
+| 2 | Otherwise | No credit flag |
 
 | # | Reserve months | |
 |---|---|---|
@@ -1751,15 +1758,14 @@ Evaluate top to bottom; first match wins within each table.
 |---|---|---|
 | 1 | `relationship = spouse` and `beneficiary_age` < 59½ and `needs_the_money` | Keep as inherited IRA (penalty-free access); revisit at 59½ |
 | 2 | `relationship = spouse` | Treat as own / roll to own IRA |
-| 3 | `relationship` ∈ {minor_child, disabled, chronically_ill, not_more_than_10_years_younger} | Eligible designated beneficiary — life-expectancy stretch (minor child: until majority, then 10-year rule) |
+| 3 | `relationship` ∈ {minor_child_of_decedent, disabled, chronically_ill, not_more_than_10_years_younger} | Eligible designated beneficiary — life-expectancy stretch (decedent's minor child: until age 21, then the 10-year rule) |
 | 4 | `relationship = estate_or_trust` | Route to estate attorney — payout depends on trust terms |
 | 5 | Otherwise | 10-year rule, equal-fraction schedule (step 4) |
 
 | # | Immediate posture | Recommendation |
 |---|---|---|
 | 1 | Days since death ≤ 30 | Park all cash in an FDIC-insured HYSA / Treasury MMF; no other moves |
-| 2 | `today` < disclaimer deadline and (`needs_the_money = false` or estate value ≥ `lifetime_exemption_per_individual`) | Evaluate a qualified disclaimer with the estate attorney before accepting any asset |
-| 3 | Otherwise | Proceed with the current phase's sub-skills |
+| 2 | Otherwise | Proceed with the current phase's sub-skills |
 
 | # | Each debt (evaluate per debt) | Recommendation |
 |---|---|---|
@@ -1772,7 +1778,8 @@ Evaluate top to bottom; first match wins within each table.
 | 1 | `beneficiary_net_worth_usd` + inheritance ≥ 50% of `lifetime_exemption_per_individual` | Gifting Strategy (Estate & Legacy) |
 | 2 | Share of taxable / tax-deferred / Roth shifted by ≥ 10 percentage points | Asset Location Review (Investing Advisor) |
 | 3 | `beneficiary_net_worth_usd` + inheritance > $1,000,000 | Fee-only fiduciary CFP; umbrella liability ≥ net worth |
-| 4 | Otherwise | No extra hand-offs |
+| 4 | `today` < disclaimer deadline and (`needs_the_money = false` or `estate_value_usd` ≥ `lifetime_exemption_per_individual`) | Disclaimer flag — raise a qualified disclaimer with the estate attorney before accepting (using or retitling) any asset you might disclaim; the phase's sub-skills still proceed |
+| 5 | Otherwise | No extra hand-offs |
 
 **Assumed defaults**
 
@@ -1795,7 +1802,7 @@ Evaluate top to bottom; first match wins within each table.
 | 3 | Marketplace (post-PTC) cost is lowest | Marketplace via SEP |
 | 4 | Otherwise | Lowest-cost ACA-compliant option; short-term plans only if no other option exists |
 
-| # | Severance | Recommendation |
+| # | Severance (evaluate rows 1 and 2 independently — both can fire; row 3 only if neither does) | Recommendation |
 |---|---|---|
 | 1 | `age` ≥ 40 and `has_release` | Do not sign before day 21 (45 if group); 7-day revocation |
 | 2 | `severance.weeks` > 26 or `has_noncompete` | Employment-lawyer review before signing |
@@ -1810,8 +1817,8 @@ Evaluate top to bottom; first match wins within each table.
 
 | # | Tax-year opportunity | Recommendation |
 |---|---|---|
-| 1 | 0% LTCG headroom > 0 and taxable unrealized gains exist | Harvest gains up to the headroom |
-| 2 | Roth-conversion headroom > 0 and runway ≥ 6 months and conversion would not cross the PTC ceiling | Roth conversion up to the headroom |
+| 1 | 0% LTCG headroom (after the step-5 Marketplace cap) > 0 and taxable unrealized gains exist | Harvest gains up to the capped headroom |
+| 2 | Roth-conversion headroom (after the step-5 Marketplace cap) > 0 and runway ≥ 6 months | Roth conversion up to the capped headroom |
 | 3 | Otherwise | No tax-year move |
 
 **Assumed defaults**
@@ -1819,6 +1826,7 @@ Evaluate top to bottom; first match wins within each table.
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
 | UI weekly benefit | State UI estimator via `md_sources`; if unavailable use 0 in runway (conservative) | `[ASSUMPTION: $0 UI]` |
+| UI duration (`ui_max_weeks`) | 26 weeks — several states pay fewer; verify with the state UI agency | `[ASSUMPTION: 26 weeks UI]` |
 
 ## Real Estate Investor
 
@@ -1864,21 +1872,23 @@ Evaluate top to bottom; the first row whose `question` matches and whose conditi
 |---|---|---|---|
 | 1 | any | Required input missing | No recommendation — list inputs |
 | 2 | refi | `net_benefit_hold ≤ 0` | **Stay** in the current loan |
-| 3 | refi | `monthly_savings > 0` and `holding_months < 1.5 × breakeven_months` | **Stay** — payback too long for the holding period |
-| 4 | refi | `net_benefit_hold > 0` | **Refinance** |
-| 5 | arm_vs_fixed | `arm.initial_period_years × 12 ≥ holding_months + 24` | **ARM** (initial period outlasts the hold by ≥ 2 years) |
-| 6 | arm_vs_fixed | any | **Fixed** |
-| 7 | recast_or_invest | workbook math winner = "Pay down" | **Prepay / recast** (recast if the user wants a lower payment and `recast_fee_usd` ≤ 12 × payment drop) |
-| 8 | recast_or_invest | any | **Invest** the lump sum / extra cash |
-| 9 | equity_access | `blended_rate < cash_out_rate_pct` or HELOC cost over H ≤ cash-out cost over H | **HELOC** — keep the first lien |
-| 10 | — | Otherwise | **Cash-out refinance** |
+| 3 | refi | `monthly_savings > 0` and `breakeven_months > holding_months` | **Stay** — the costs are not recovered within the holding period |
+| 4 | refi | `monthly_savings > 0` and `breakeven_months > holding_months − 12` | **Wait** — marginal; re-quote if rates fall another 0.25 pp or costs drop |
+| 5 | refi | `refi_term_yrs × 12 > current_remaining_yrs × 12 + 12` and `lifetime_delta < 0` | **Refinance with a matched term** — rerun step 2 with the shortest standard term ≥ the remaining term (if it still passes rows 2–4), else **Stay** |
+| 6 | refi | any | **Refinance** |
+| 7 | arm_vs_fixed | `initial_savings > 0` and `arm.initial_period_years × 12 ≥ holding_months + 24` | **ARM** (cheaper than the fixed quote, and the initial period outlasts the hold by ≥ 2 years) |
+| 8 | arm_vs_fixed | any | **Fixed** |
+| 9 | recast_or_invest | step-3 math winner = "Pay down" | **Prepay / recast** (recast if the user wants a lower payment and `recast_fee_usd` ≤ 12 × payment drop) |
+| 10 | recast_or_invest | any | **Invest** the lump sum / extra cash |
+| 11 | equity_access | `blended_rate < cash_out_rate_pct` or HELOC cost over H ≤ cash-out cost over H | **HELOC** — keep the first lien |
+| 12 | — | Otherwise | **Cash-out refinance** |
 
 **Assumed defaults**
 
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
 | Alternative investment return | **Ask**; else `(1 + md_facts behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate) × (1 + .long_term_inflation_rate) − 1` | `[ASSUMPTION]` |
-| Refi rule of thumb | Holding period ≥ 1.5 × break-even (Workflow step 5) | `[ASSUMPTION]` |
+| Refi rule | Same as Refinance Analysis: hold-period saving > 0 and break-even ≤ holding period − 12 months (Workflow step 5) | `[ASSUMPTION]` |
 
 ### House Hacking Analysis
 
@@ -1919,7 +1929,7 @@ Evaluate top to bottom; the first match is the headline strategy; all other appl
 | 2 | `exchange_1031.planned` and a sale is modelled | **§1031** — show deferred tax and the 45/180-day calendar; QI before closing |
 | 3 | §121 test met (owned and used ≥ 2 of last 5 years) and a sale is modelled | **§121 exclusion** on the eligible share; recapture still taxed |
 | 4 | Cost seg supplied, losses usable (step 5), and `net_y1_benefit > 0` | **Get a cost-segregation study**; flag higher §1245 recapture at sale |
-| 5 | Step 5 result leaves losses suspended and REPS hours are within 100 hours of the 750 test | **Document REPS hours** — near the threshold; contemporaneous log required |
+| 5 | Step 5 result leaves losses suspended, `650 ≤ re_hours_per_year ≤ 750`, and 750 real-estate hours would exceed half of all work hours (`750 > 0.5 × (total_work_hours_per_year − re_hours_per_year + 750)`) | **Document REPS hours** — near the threshold; contemporaneous log and material participation required |
 | 6 | Step 5 result leaves losses suspended | **Carry forward** suspended losses; they release on full taxable disposition |
 | 7 | Otherwise | **Straight-line depreciation only** — no special strategy |
 
@@ -2011,7 +2021,7 @@ Evaluate top to bottom; first match wins.
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
 | Status guardrail percentages (28% PITI; new car < 35% of gross) | Skill convention stated in this file | `[ASSUMPTION]` |
-| Raise allocation default (50% savings / 50% lifestyle) | Skill convention stated in this file | `[ASSUMPTION]` |
+| Raise allocation default (50% investments / 25% joint goals / 25% lifestyle) | Skill convention stated in this file | `[ASSUMPTION]` |
 
 ### Decision Journal
 
@@ -2092,9 +2102,9 @@ FEIE vs FTC recommendation; evaluate top to bottom; the first match wins. Filing
 
 | # | Condition | Recommendation |
 |---|---|---|
-| 1 | `us_person_status = non_us_person` | Out of scope — refer to a residence-country advisor |
+| 1 | `us_person_status = non_us_person` or `former_us_person` | Out of scope — `non_us_person`: refer to a residence-country advisor; `former_us_person`: route to a cross-border tax professional (covered-expatriate rules are not modelled) |
 | 2 | `past_due_filings = true` | Urgent: cross-border CPA to evaluate Streamlined Filing Compliance Procedures before any other step; no quiet disclosure |
-| 3 | Bracket table unavailable for the filing status | No FEIE/FTC verdict — obligations only |
+| 3 | `tax_year` is not the md_facts tax year and that year's bracket table cannot be sourced | No FEIE/FTC verdict — obligations only |
 | 4 | FEIE not eligible (step 2 false) | FTC (Form 1116) |
 | 5 | `tax_feie ≤ tax_ftc − $1,000` | FEIE (Form 2555) — note the 5-year re-election lock after revocation |
 | 6 | Otherwise | FTC (Form 1116) — keeps flexibility and carries excess credits |
@@ -2116,12 +2126,13 @@ Per account; evaluate top to bottom; the first match wins.
 
 | # | Condition | Action |
 |---|---|---|
-| 1 | `account_type = superannuation` or TFSA, or a pension with no treaty article found | **Restructure — CPA position first** (no default treatment) |
-| 2 | `pfic_value > 0` and `local_law_blocks_us_funds = false` | **Liquidate PFIC holdings → replace with US-domiciled funds** after the CPA computes the tax cost; file Form 8621 for the year held |
-| 3 | `pfic_value > 0` and `local_law_blocks_us_funds = true` | **Keep with Form 8621 compliance**, or switch to individual stocks |
-| 4 | US custodian `at_risk` | **Move** to an expat-serving broker before the move / restriction date |
-| 5 | US custodian status `unknown` and resident abroad or moving within 24 months | **Confirm broker policy** in writing |
-| 6 | Otherwise | **Keep** |
+| 1 | `us_person_status = former_us_person` | **Out of scope — route to a cross-border tax professional** (covered-expatriate rules are not modelled); no keep / liquidate action from this skill |
+| 2 | `account_type = superannuation` or TFSA, or a pension with no treaty article found | **Restructure — CPA position first** (no default treatment) |
+| 3 | `pfic_value > 0` and `local_law_blocks_us_funds = false` | **Liquidate PFIC holdings → replace with US-domiciled funds** after the CPA computes the tax cost; file Form 8621 for the year held |
+| 4 | `pfic_value > 0` and `local_law_blocks_us_funds = true` | **Keep with Form 8621 compliance**, or switch to individual stocks |
+| 5 | US custodian `at_risk` | **Move** to an expat-serving broker before the move / restriction date |
+| 6 | US custodian status `unknown` and resident abroad or moving within 24 months | **Confirm broker policy** in writing |
+| 7 | Otherwise | **Keep** |
 
 **Assumed defaults**
 
@@ -2141,13 +2152,14 @@ Every matching row becomes an action; the first matching row is the headline. Ev
 | # | Condition | Action |
 |---|---|---|
 | 1 | Income or liability data missing | No analysis — ask |
-| 2 | A future liability > $250,000 or due > 365 days in a non-income currency | Route to a corporate-FX desk or FX-experienced advisor |
+| 2 | A future liability classed "route to FX desk" (step 6) | Route to a corporate-FX desk or FX-experienced advisor |
 | 3 | A forward-hedge candidate exists (step 6) | Lock a forward for up to 100% of that liability — never more |
-| 4 | `misallocated_pct > 0` | Move the emergency fund into `residence_currency` |
-| 5 | `saving ≥ max($100, 0.25% × 12 × monthly_volume_usd)` | Switch transfers to `alternative_quote.provider` |
-| 6 | No alternative quote and `spread_pct ≥ 1.0` | Get a quote from a low-spread provider (spread measured above 1%) |
-| 7 | `mismatch_pct ≥ 25` | Hold 12 months of each uncovered currency gap in that currency |
-| 8 | Otherwise | No change — exposure is matched |
+| 4 | A future liability classed "spot" (step 6) | Too close for a forward — convert at spot now and hold the amount in that currency until due |
+| 5 | `misallocated_pct > 0` | Move the emergency fund into `residence_currency` |
+| 6 | `saving ≥ max($100, 0.25% × 12 × monthly_volume_usd)` | Switch transfers to `alternative_quote.provider` |
+| 7 | No alternative quote and `spread_pct ≥ 1.0` | Get a quote from a low-spread provider (spread measured above 1%) |
+| 8 | `mismatch_pct ≥ 25` | Hold 12 months of each uncovered currency gap in that currency |
+| 9 | Otherwise | No change — exposure is matched |
 
 **Assumed defaults**
 
@@ -2232,7 +2244,7 @@ Red-flag checks — evaluate **every** row; list each that fires. Then the next 
 
 | # | Red flag condition | Flag text |
 |---|---|---|
-| 1 | YTD FICA wages > wage_base and OASDI > $0 this period | OASDI over-withheld past wage base |
+| 1 | Prior-YTD FICA wages at this employer (YTD before this period) ≥ wage_base and OASDI > $0 this period | OASDI over-withheld past wage base |
 | 2 | OASDI or Medicare off by > $1.00 (steps 4–5) | FICA calculation mismatch |
 | 3 | State tax line for a state ≠ `residence_state` and ≠ `work_state` | Wrong state — payroll not updated |
 | 4 | 401(k) mismatch > 0.5 points | 401(k) election miscoded |
@@ -2243,8 +2255,8 @@ Red-flag checks — evaluate **every** row; list each that fires. Then the next 
 
 | # | Next step | |
 |---|---|---|
-| 1 | Flag 3, 4, 5 or 7 fired | Contact payroll / HR with the specific fix |
-| 2 | Flag 1, 2 or 6 fired, or FIT annualized looks inconsistent with filing status | **Withholding Check** (Tax Planner) |
+| 1 | Flag 1, 2, 3, 4, 5 or 7 fired | Contact payroll / HR with the specific fix (FICA is set by payroll — a W-4 cannot change it) |
+| 2 | Flag 6 fired, or FIT annualized looks inconsistent with filing status | **Withholding Check** (Tax Planner) |
 | 3 | Otherwise | "You're all set — nothing to do" |
 
 **Assumed defaults**
@@ -2300,7 +2312,7 @@ Mortgage-payoff bands (catalog myth "Pay off your mortgage early"):
 
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
-| Long-run return used in "invest the difference" math | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate` | `[ASSUMPTION]` |
+| Long-run return used in "invest the difference" math | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate` (real, a fraction); add `.long_term_inflation_rate` for the nominal return before comparing with a mortgage rate | `[ASSUMPTION]` |
 
 ### Statement Walkthrough
 
@@ -2313,11 +2325,13 @@ Next step — evaluate top to bottom; first match wins.
 | # | Condition | Next step |
 |---|---|---|
 | 1 | EOB reconciliation > $0 or out-of-network classification at an in-network facility | Call provider billing; cite No Surprises Act dispute process if unresolved |
-| 2 | Mortgage LTV ≤ 80 and PMI > $0 | Written PMI-removal request to servicer |
-| 3 | Missing/noncovered cost basis or missing beneficiary | Contact custodian with the specific fix |
-| 4 | `statement_type` ∈ {brokerage, 401k} and no flags | **Portfolio Review** (Investing Advisor) |
-| 5 | `statement_type = mortgage` and no flags | **Mortgage Strategy Review** (Real Estate Investor) |
-| 6 | Otherwise | "Nothing to fix — file it" |
+| 2 | Original-value LTV ≤ 80 and PMI > $0 and `loan_type` is not `fha` | Written PMI-removal request to servicer (Homeowners Protection Act) |
+| 3 | Current-value LTV ≤ 80 and PMI > $0 (original-value LTV > 80 or unknown, or `loan_type = fha`) | Ask the servicer for its appreciation-based PMI / MIP removal requirements — not an automatic right |
+| 4 | Missing/noncovered cost basis or missing beneficiary | Contact custodian with the specific fix |
+| 5 | 401(k) true-up check fired (step 4) | Ask the plan administrator / HR whether the plan has a year-end match true-up |
+| 6 | `statement_type` ∈ {brokerage, 401k} and no flags | **Portfolio Review** (Investing Advisor) |
+| 7 | `statement_type = mortgage` and no flags | **Mortgage Strategy Review** (Real Estate Investor) |
+| 8 | Otherwise | "Nothing to fix — file it" |
 
 **Assumed defaults**
 
@@ -2329,11 +2343,11 @@ _None — every value comes from the user or a statutory source._
 
 **Decision rules**
 
-Evaluate top to bottom; first match wins.
+Evaluate every row — rows 1–3 are independent adjustments and more than one can apply; row 4 only if none does.
 
 | # | Condition | Adjustment |
 |---|---|---|
-| 1 | `debt_situation` ∈ {credit_card, mixed} | Month 5 moves to immediately after Month 3 (high-APR debt before the match month) — keep all other order |
+| 1 | `debt_situation` ∈ {credit_card, mixed} | Match first: Month 5 stays right after Month 4. Month 8 (Roth IRA) waits until debts above 8% APR are cleared — it takes no calendar slot until then and shows "after debts above 8% APR are paid off (Payoff Plan end date)" — keep all other order |
 | 2 | `income_source` ∈ {1099, mixed} | Month 10 adds quarterly estimated taxes; hand-off **Quarterly Estimated Taxes** (Self-Employed) |
 | 3 | `income_source = not_earning` | Months 4 and 8 skipped (step 1); Month 10 becomes "tax basics preview" |
 | 4 | Otherwise | Default sequence |
@@ -2398,7 +2412,8 @@ Evaluate top to bottom; first match wins.
 | 1 | `gap(headline WR) ≤ 0` | FI reached at the headline WR |
 | 2 | Coast = true | Coast FI — current portfolio compounds to the target by `coast_retirement_age` without new savings |
 | 3 | Years to close ≤ `target_fi_age − current_age` | On pace for the target FI age |
-| 4 | Otherwise | Behind pace — route to Savings-Rate Optimizer |
+| 4 | `annual_savings_usd` not given | Pace not computed — annual savings not given |
+| 5 | Otherwise | Behind pace — route to Savings-Rate Optimizer |
 
 **Assumed defaults**
 

@@ -7,6 +7,71 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-12-09
+
+### Added
+
+- **2027 tax-year table** — `data/facts-2027.json`, built from the
+  published 2027 releases: IRS Rev. Proc. 2026-35 (brackets, standard
+  deductions, LTCG, AMT, QBI, estate/gift $15.48M, CTC $2,300, FEIE),
+  Notice 2026-66 (401(k) $25,500, IRA, SEP/SIMPLE, phase-outs, QCD),
+  Rev. Proc. 2026-24 (HSA/HDHP), SSA (wage base $192,300, 3.6% COLA,
+  earnings test), CMS (Part B $209.40, IRMAA, Part D), FHFA ($855,400)
+  and HUD (FHA). The 2027 SALT cap is the §164(b)(7) 101% computation.
+  Values not yet published (Social Security maximum benefit, Pell
+  maximum, foreign housing limit, 2027 poverty guidelines) are `null`
+  and listed in `_meta.not_yet_published`; `md_facts` warns instead of
+  carrying the 2026 number forward.
+- **Tax-year aware `md_facts` and `md_calc`** — both take `tax_year`.
+  With none given they use the current calendar year's table (or the
+  newest one before it), state the year in the output, offer next
+  year's table from October and last year's in filing season, and warn
+  when the calendar has moved past the newest bundled year. Topic keys
+  keep their 2026 names for every year, so skills need no change.
+- **2026 facts added** (verified against primary sources): OBBBA senior
+  deduction, tips / overtime / car-loan interest deductions with
+  phase-outs, the 0.5% charitable floor and non-itemizer deduction, the
+  itemized-deduction value cap, mandatory Roth catch-up wage threshold,
+  SIMPLE higher-limit and age 60–63 amounts, MFS NIIT threshold, the
+  2025 poverty guidelines that set 2026 premium tax credits, and a
+  numeric ACA eligibility multiple.
+- `tests/facts-years.test.mjs` — every year's table has the 2026 keys,
+  nulls match `not_yet_published`, brackets are contiguous, and the
+  year selection behaves by date.
+
+### Fixed
+
+- **SIMPLE IRA catch-up** was $3,850 (the higher-limit-plan figure); the
+  general 2026 amount is $4,000.
+- **Full skill review** (79 of 95 skills edited). The main corrections:
+  - *2025 law (OBBBA):* student loans (RAP, taxable IDR forgiveness from
+    2026, PSLF needs Direct loans), FAFSA small-business / family-farm
+    asset exclusion, no cap on excess premium-tax-credit repayment,
+    estate exemption described as permanent (no sunset), senior /
+    charitable / tips / overtime deductions, repealed energy and EV
+    credits, mandatory Roth catch-up, Marketplace bronze / catastrophic
+    plans as HSA-eligible.
+  - *Wrong recommendations:* premium-tax-credit cliff used the wrong
+    poverty-guideline year and a non-numeric key; S-corp FICA ignored
+    the employer half when the owner has other wages; RMD conversion rule
+    converted $0 in the common one-bracket case; layoff runway treated
+    unemployment as permanent and gain harvesting could break the ACA
+    subsidy; QCDs allowed to donor-advised funds; IRMAA ignored the
+    Part D surcharge; non-citizen US residents told PFIC rules don't
+    apply; group life flagged for missing ERISA spousal consent.
+  - *Rule tables:* first-match tables that hid later rows (credit score
+    blocking the home affordability verdict, OWBPA blocking lawyer
+    review, disclaimer blocking the inheritance phases, and others) now
+    evaluate independently; missing rows and boundary gaps closed.
+  - *Consistency:* the investment-policy and goal-savings skills share
+    one horizon table; both refinance skills share one rule; the two
+    beneficiary audits share one severity ladder; filing-status-specific
+    bracket tables and the right citation labels everywhere.
+- **Calculators:** `social_security` evaluates Widowed before the
+  higher-earner rule (rules renumbered); `fire_number` reports "Pace not
+  computed" when annual savings are missing and adds healthcare layers
+  to the Fat target.
+
 ## [0.26.1] — 2026-11-17
 
 ### Added

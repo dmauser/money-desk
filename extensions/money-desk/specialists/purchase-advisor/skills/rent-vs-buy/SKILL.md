@@ -79,7 +79,7 @@ description: Compare renting vs buying a home on total cost over a holding horiz
 - `monthly_rent_usd` — number; comparable rent
 - `renters_insurance_annual_usd` — number
 - `horizon_years` — integer
-- `filing_status` — `mfj` | `single` | `hoh`; `marginal_federal_rate_pct`, `marginal_state_rate_pct` — numbers
+- `filing_status` — `mfj` | `single` | `hoh`; `marginal_federal_rate_pct`, `marginal_state_rate_pct` — numbers (`marginal_state_rate_pct` is recorded only — the model and the `rent_vs_buy` calculator compute a federal itemizing benefit and no state tax effect)
 - `other_itemized_deductions_usd` — number (charity, etc.; optional)
 - `state_income_tax_paid_usd` — number (for the SALT line; optional)
 - Optional overrides: `appreciation_real_pct`, `investment_real_return_pct`, `rent_inflation_pct`, `inflation_pct`
@@ -96,10 +96,10 @@ description: Compare renting vs buying a home on total cost over a holding horiz
 | Investment return on the renter's capital (real) | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate` | `[ASSUMPTION]` |
 | Inflation | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_inflation_rate` | `[ASSUMPTION]` |
 | Rent inflation | Equal to inflation above | `[ASSUMPTION]` |
-| Standard deduction | `md_facts` → `income_tax_brackets_mfj_2026.standard_deduction_mfj` / `standard_deduction_single` / `standard_deduction_hoh` | `[IRS 2026 limits]` |
-| Mortgage-interest debt cap | `md_facts` → `mortgage_and_real_estate_2026.mortgage_interest_deduction_cap_post_tcja` | `[IRS 2026 limits]` |
-| SALT cap | `md_facts` → `mortgage_and_real_estate_2026.salt_cap` with its phase-down (`.salt_cap_phase_down_magi_start`, `.salt_cap_phase_down_rate`, `.salt_cap_floor`); use the full cap unless the user reports MAGI above the phase-down start | `[IRS 2026 limits]` |
-| Home-sale gain exclusion | `md_facts` → `mortgage_and_real_estate_2026.section_121_exclusion_single` / `section_121_exclusion_mfj` | `[IRS 2026 limits]` |
+| Standard deduction | `md_facts` → `income_tax_brackets_mfj_2026.standard_deduction_mfj` / `standard_deduction_single` / `standard_deduction_hoh` | `[IRS 2026 brackets]` |
+| Mortgage-interest debt cap | `md_facts` → `mortgage_and_real_estate_2026.mortgage_interest_deduction_cap_post_tcja` | `[FHFA / IRS RE 2026]` |
+| SALT cap | `md_facts` → `mortgage_and_real_estate_2026.salt_cap` with its phase-down (`.salt_cap_phase_down_magi_start`, `.salt_cap_phase_down_rate`, `.salt_cap_floor`); use the full cap unless the user reports MAGI above the phase-down start | `[FHFA / IRS RE 2026]` |
+| Home-sale gain exclusion | `md_facts` → `mortgage_and_real_estate_2026.section_121_exclusion_single` / `section_121_exclusion_mfj` | `[FHFA / IRS RE 2026]` |
 
 ### Calculation method
 

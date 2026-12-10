@@ -98,7 +98,7 @@ description: Plan for long-term care (LTC) — custodial care that Medicare does
 2. **Household liability** = per-person scenario × `persons_to_plan_for`.
 3. **Net liability** = `max(0, household liability − existing_ltc_benefit_pool_usd)` for each scenario.
 4. **Self-insurance multiple** = `investable_assets_usd / Base net liability`, rounded to 1 decimal (if Base net liability = 0, report "fully covered").
-5. **Nominal projection (only if `care_start_age` given):** factor = `(1 + inflation)^(care_start_age − age)`; nominal liability = today's liability × factor. Otherwise print "Today's dollars only — care start age not supplied".
+5. **Nominal projection (only if `care_start_age` given):** `inflation` as a fraction = `ltc_cost_inflation_pct / 100` if supplied, else the md_facts `long_term_inflation_rate` (already a fraction — do not divide again); factor = `(1 + inflation)^(care_start_age − age)`; nominal liability = today's liability × factor. Otherwise print "Today's dollars only — care start age not supplied".
 6. **Premium stress test (if quote given):** budgeted traditional premium = quote × 1.5; total premiums to age 85 = budgeted premium × max(0, 85 − age).
 7. **Hybrid leverage (if quote given):** leverage = (benefit pool on the quote) ÷ `hybrid_single_premium_quote_usd`, 2 decimals; requires the quote's benefit pool, else "Not computed".
 8. Compute in cents; report whole dollars. If no state cost data is available, stop after listing the missing data — never size from memory.
@@ -110,13 +110,14 @@ Evaluate top to bottom; the first match is the funding recommendation (per perso
 | # | Condition | Recommendation |
 |---|---|---|
 | 1 | State cost data missing | No recommendation — collect cost data |
-| 2 | `health = cognitive_impairment` and `investable_assets_usd < Base net liability` | Medicaid planning with an elder-law attorney |
-| 3 | `health = cognitive_impairment` | Self-insure (insurance is not available); plan the asset drawdown |
-| 4 | Self-insurance multiple ≥ 5.0 and `comfortable_spending_principal` | Self-insure |
-| 5 | `investable_assets_usd < Base net liability` (multiple < 1.0) | Medicaid planning with an elder-law attorney; a Partnership policy if `partnership_state` and premium is affordable |
-| 6 | `health = below_average` | Annuity + LTC (simplified underwriting) — get quotes |
-| 7 | `cash_earmarked_for_heirs_usd ≥ hybrid_single_premium_quote_usd` (quote supplied) | Hybrid life + LTC |
-| 8 | Otherwise | Traditional LTC insurance (Partnership-qualified if `partnership_state`); minimum features: 3–5 yr benefit, 90-day elimination, 3–5% compound inflation |
+| 2 | Base net liability = 0 (step 4 reports "fully covered") | Existing coverage meets the Base scenario — no new purchase; show the High-scenario net liability as the residual risk |
+| 3 | `health = cognitive_impairment` and `investable_assets_usd < Base net liability` | Medicaid planning with an elder-law attorney |
+| 4 | `health = cognitive_impairment` | Self-insure (insurance is not available); plan the asset drawdown |
+| 5 | Self-insurance multiple ≥ 5.0 and `comfortable_spending_principal` | Self-insure |
+| 6 | `investable_assets_usd < Base net liability` (multiple < 1.0) | Medicaid planning with an elder-law attorney; a Partnership policy if `partnership_state` and premium is affordable |
+| 7 | `health = below_average` | Annuity + LTC (simplified underwriting) — get quotes |
+| 8 | `cash_earmarked_for_heirs_usd ≥ hybrid_single_premium_quote_usd` (quote supplied) | Hybrid life + LTC |
+| 9 | Otherwise | Traditional LTC insurance (Partnership-qualified if `partnership_state`); minimum features: 3–5 yr benefit, 90-day elimination, 3–5% compound inflation |
 
 Couples: when `persons_to_plan_for = 2` and the budget covers only one policy, insure the younger / female spouse first (longer expected care need).
 

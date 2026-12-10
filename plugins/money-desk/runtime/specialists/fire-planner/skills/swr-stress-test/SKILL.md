@@ -79,7 +79,7 @@ Names match the `md_fi_skill_swr_stress_test` intake schema (template named rang
 - `horizon_years` — integer [`horizon_yrs`]
 - `target_annual_spend` — number, $ per year, today's dollars [`initial_withdrawal`]
 - `portfolio_total` — number, $ [`portfolio_start`]
-- `stock_pct`, `bond_pct`, `cash_pct` — numbers summing to 100
+- `stock_pct`, `bond_pct`, `cash_pct` — numbers summing to 100 (reported context only — shown in Inputs and used for the mitigation notes; not used in the calculation)
 - `spend_pattern` — `Flat real (constant inflation-adjusted)` | `Rising real (lifestyle creep)` | `Declining real (retirement smile)` | `Variable / lumpy`
 - `income_floor_annual` — number, SS + pension $ per year, today's dollars
 - `income_floor_start_age` — integer

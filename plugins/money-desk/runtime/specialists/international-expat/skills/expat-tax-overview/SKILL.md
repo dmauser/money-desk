@@ -39,7 +39,7 @@ description: Explain the US-citizen / green-card-holder filing landscape for som
 ### FATCA / Form 8938
 - Higher thresholds than FBAR, filed WITH 1040.
 - Year-end thresholds: `md_facts` → `expat_quick_reference_2026.fatca_form_8938_threshold_*` (single / MFJ, residing in US / abroad). Any-time-during-year thresholds (illustratively $75k / $150k in US, $300k / $600k abroad) are not in md_facts — verify via `md_sources`.
-- Different from FBAR scope: 8938 includes some assets FBAR doesn't (foreign-issued securities held in foreign brokerage), but excludes some FBAR-covered accounts (foreign safety deposit boxes).
+- Different from FBAR scope: 8938 includes some assets FBAR doesn't (foreign-issued securities held in foreign brokerage), but excludes some FBAR-covered accounts (e.g., accounts over which the filer has signature authority only and no financial interest).
 - BOTH may apply. File both if both apply.
 
 ### PFIC (Passive Foreign Investment Company) — Form 8621
@@ -122,7 +122,7 @@ Educational only. Cross-border filing must be done by a CPA / EA with explicit e
 | Form 8938 year-end thresholds | `md_facts` → `expat_quick_reference_2026.fatca_form_8938_threshold_single_resident_us_end_of_year` / `_mfj_resident_us_` / `_single_abroad_` / `_mfj_abroad_end_of_year` (MFS and HoH use the single figures) | `[IRS / FinCEN Expat 2026]` |
 | Form 8938 any-time-during-year thresholds | Not in md_facts — look up via `md_sources` (Form 8938 instructions), else tag `[UNSOURCED]` and run the year-end test only | `[UNSOURCED]` |
 | Brackets — MFJ / standard deduction | `md_facts` → `income_tax_brackets_mfj_2026.brackets`, `standard_deduction_*` | `[IRS 2026 brackets]` |
-| Brackets — other statuses | Single / HoH / MFS: `md_facts` → `income_tax_brackets_mfj_2026.brackets_single` / `.brackets_hoh` / `.brackets_mfs` and stop the FEIE/FTC comparison | `[UNSOURCED]` |
+| Brackets — other statuses | Single / HoH / MFS: `md_facts` → `income_tax_brackets_mfj_2026.brackets_single` / `.brackets_hoh` / `.brackets_mfs` (all four statuses are supported by the `federal_income_tax` calculator) | `[IRS 2026 brackets]` |
 | Foreign-tax-year mismatch, FTC baskets, carryovers | Not modelled — single general basket, current-year only; flag for CPA | `[ASSUMPTION]` |
 
 ### Calculation method
@@ -131,7 +131,7 @@ Educational only. Cross-border filing must be done by a CPA / EA with explicit e
 
 Compute in cents; report whole dollars. md_facts rates are decimals.
 
-1. **Scope.** If `us_person_status = non_us_person`, stop (out of scope). If `past_due_filings`, stop after listing the obligations (Decision rule 2).
+1. **Scope.** If `us_person_status = non_us_person`, stop (out of scope). If `us_person_status = former_us_person`, stop: route to a cross-border tax professional (covered-expatriate rules under IRC §877A, the dual-status final-year return and Form 8854 are out of scope). If `past_due_filings`, stop after listing the obligations (Decision rule 2).
 2. **FEIE eligibility** = `bona_fide_resident_full_year` or `days_outside_us_in_12mo ≥ physical-presence days`.
 3. **Common base.** `total = foreign_earned_income_usd + other_us_taxable_income_usd`; `ti_all = max(0, total − standard deduction)`; `T(x)` = bracket tax on `x`.
 4. **FEIE path** (only if eligible): `cap = feie_max × qualifying_days_in_tax_year / 365`; `excl = min(foreign_earned_income_usd, cap)`; housing `h = max(0, min(foreign_housing_expenses_usd, housing_cap) − housing_base) × qualifying_days_in_tax_year / 365`, limited to `foreign_earned_income_usd − excl`. Stacking rule (IRC §911(f) — verify via IRS Pub 54): `tax_feie = T(ti_all) − T(min(ti_all, excl + h))`. No FTC is taken on excluded income (conservative: remaining foreign tax not credited).
@@ -149,9 +149,9 @@ FEIE vs FTC recommendation; evaluate top to bottom; the first match wins. Filing
 
 | # | Condition | Recommendation |
 |---|---|---|
-| 1 | `us_person_status = non_us_person` | Out of scope — refer to a residence-country advisor |
+| 1 | `us_person_status = non_us_person` or `former_us_person` | Out of scope — `non_us_person`: refer to a residence-country advisor; `former_us_person`: route to a cross-border tax professional (covered-expatriate rules are not modelled) |
 | 2 | `past_due_filings = true` | Urgent: cross-border CPA to evaluate Streamlined Filing Compliance Procedures before any other step; no quiet disclosure |
-| 3 | Bracket table unavailable for the filing status | No FEIE/FTC verdict — obligations only |
+| 3 | `tax_year` is not the md_facts tax year and that year's bracket table cannot be sourced | No FEIE/FTC verdict — obligations only |
 | 4 | FEIE not eligible (step 2 false) | FTC (Form 1116) |
 | 5 | `tax_feie ≤ tax_ftc − $1,000` | FEIE (Form 2555) — note the 5-year re-election lock after revocation |
 | 6 | Otherwise | FTC (Form 1116) — keeps flexibility and carries excess credits |

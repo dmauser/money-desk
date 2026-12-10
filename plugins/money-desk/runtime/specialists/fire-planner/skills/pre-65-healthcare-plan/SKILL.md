@@ -24,7 +24,7 @@ description: The pre-Medicare gap is the #1 FIRE blocker. Map the user's options
 
 ### 1. ACA Marketplace + premium subsidies (most common)
 
-- **Mechanism:** Buy Marketplace plan on healthcare.gov (or state exchange). Subsidies are based on **MAGI** as % of Federal Poverty Level (FPL). Under the IRA 2022 / 2025 enhanced subsidies (cite current law year), the 400% FPL "cliff" was replaced with a phase-out capping the expected contribution at a fixed share of MAGI (applicable-percentage table — not in `md_facts`; cite via `md_sources`) — verify whether this regime is still in force for the user's plan year (`md_facts` → `federal_poverty_level_2026_48_states.aca_premium_tax_credit_eligibility_ceiling_post_2025_unless_extended`).
+- **Mechanism:** Buy Marketplace plan on healthcare.gov (or state exchange). Subsidies are based on **MAGI** as % of Federal Poverty Level (FPL). Under the IRA 2022 / 2025 enhanced subsidies (cite current law year), the 400% FPL "cliff" was replaced with a phase-out capping the expected contribution at a fixed share of MAGI (applicable-percentage table — not in `md_facts`; cite via `md_sources`) — verify whether this regime is still in force for the user's plan year; if not, the cliff is `md_facts` → `federal_poverty_level_2026_48_states.aca_premium_tax_credit_eligibility_ceiling_fpl_multiple` × the **prior-year** FPL for the household (Determinism rules → Assumptions).
 - **Critical lever:** MAGI is the input. Roth conversions, realized cap gains, dividends, interest — all push MAGI up and can reduce or eliminate subsidies.
 - **Sweet spots (verify for current year):** ~150% FPL (silver-plan CSR enhanced cost-sharing kicks in), staying under the legacy 400% FPL cliff if enhanced subsidies sunset.
 - **Cost in FIRE-optimal MAGI band:** can be very low for a family of 4 in the right MAGI band; for high-MAGI households, full premium.
@@ -106,6 +106,7 @@ Healthcare policy changes. The IRA enhanced-subsidy regime is one example — po
 - `state` — two-letter code
 - `medicaid_expansion_state` — boolean (look up if unknown)
 - `target_magi_usd` — number, planned annual MAGI after FIRE
+- `coverage_year` — integer, the plan (coverage) year being priced; selects the FPL table
 - `hsa_balance_usd` — number
 - `expected_medical_spend_annual_usd` — number, household out-of-pocket care expected per year
 - `benchmark_silver_monthly_usd` — number, second-lowest-cost silver premium for the household (healthcare.gov / state exchange)
@@ -120,11 +121,11 @@ Healthcare policy changes. The IRA enhanced-subsidy regime is one example — po
 
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
-| Ages, household, state, target MAGI | **Ask — no default** | — |
+| Ages, household, state, target MAGI, coverage year | **Ask — no default** | — |
 | Premium quotes (ACA, COBRA, spouse plan, DPC, sharing) | **Ask — no default**; an option without a quote is shown as "Not quoted" and cannot be recommended | — |
 | Expected medical spend | **Ask — no default** | — |
-| FPL for household size | `md_facts` → `federal_poverty_level_2026_48_states.household_size_to_fpl` (48 states; AK / HI not in md_facts — `md_sources`, else `[UNSOURCED]`) | `[HHS FPL 2026]` |
-| PTC eligibility ceiling | `md_facts` → `federal_poverty_level_2026_48_states.aca_premium_tax_credit_eligibility_ceiling_post_2025_unless_extended` (400% FPL cliff unless extended — verify current law via `md_sources`) | `[HHS FPL 2026]` |
+| FPL for household size | The premium tax credit for coverage year Y uses the **prior** year's poverty guidelines: `coverage_year = 2026` → `md_facts` → `federal_poverty_level_2026_48_states.household_size_to_fpl_for_ptc_coverage_year`; `coverage_year = 2027` → `federal_poverty_level_2026_48_states.household_size_to_fpl`; any other year → `md_sources`, else `[UNSOURCED]` (48 states; AK / HI not in md_facts — `md_sources`, else `[UNSOURCED]`) | `[HHS FPL 2026]` |
+| PTC eligibility ceiling | `md_facts` → `federal_poverty_level_2026_48_states.aca_premium_tax_credit_eligibility_ceiling_fpl_multiple` (the 400% FPL cliff; it applies unless enhanced subsidies are verified in force for the coverage year via `md_sources` — `aca_premium_tax_credit_eligibility_ceiling_post_2025_unless_extended` is a text note, not a number) | `[HHS FPL 2026]` |
 | Applicable-percentage table (expected contribution % of MAGI by FPL band) | Not in md_facts — IRS Rev. Proc. for the plan year via `md_sources`; else `[UNSOURCED]` and no subsidy $ is computed | `[UNSOURCED]` |
 | HSA contribution limits | `md_facts` → `irs_contribution_limits.hsa_self_only` / `.hsa_family`, `.hsa_catchup_age_55_plus` | `[IRS 2026 limits]` |
 | COBRA admin fee and duration | Statutory: premium × 1.02; 18 months (29 / 36 in qualifying cases) | — |
@@ -133,8 +134,8 @@ Healthcare policy changes. The IRA enhanced-subsidy regime is one example — po
 ### Calculation method
 
 1. **Gap:** for each adult, `years_pre65 = max(0, 65 − age_at_fire)`; household gap years = the maximum.
-2. **FPL position:** `fpl = household_size_to_fpl[n]` (n > 8 → `[8] + (n − 8) × each_additional_person`); `fpl_pct = target_magi_usd / fpl × 100`.
-3. **Premium tax credit:** if `100 ≤ fpl_pct ≤ ceiling × 100` (and above 138 in expansion states), `PTC = max(0, benchmark_silver_monthly × 12 − applicable_pct(fpl_pct) × target_magi_usd)`; else 0. Below the floor → Medicaid flag.
+2. **FPL position:** `fpl` = the entry for household size `n` in the FPL table for `coverage_year` (the prior year's guidelines — see Assumptions; n > 8 → `[8] + (n − 8) × each_additional_person`); `fpl_pct = target_magi_usd / fpl × 100`.
+3. **Premium tax credit:** `ceiling` = the numeric md_facts FPL multiple (no ceiling only if enhanced subsidies are verified in force). If `100 ≤ fpl_pct ≤ ceiling × 100` (and above 138 in expansion states), `PTC = max(0, benchmark_silver_monthly × 12 − applicable_pct(fpl_pct) × target_magi_usd)`; else 0. Below the floor → Medicaid flag.
 4. **Annual cost per option** = `premium × 12 − PTC (ACA only, capped at the premium) + min(expected_medical_spend, oop_max)`:
    - COBRA: `cobra_total_monthly × 1.02 × 12` + `min(spend, plan oop_max)`; only for the first 18 months.
    - DPC + catastrophic: `(dpc + catastrophic) × 12` + spend above DPC scope (Ask; else the full `expected_medical_spend`); eligible only if every covered adult is under 30 or has a hardship exemption.

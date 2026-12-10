@@ -29,7 +29,7 @@ description: 30/60/90-day runbook for a new baby (biological or adopted). Sequen
 
 4. **Add baby to health insurance** — within 30 days of birth/adoption (cite plan SPD; usually 30 but some are 60). Compare both parents' plans if dual-income — single plan family vs employee-only-on-each is often cheaper.
 5. **Re-run Cashflow Review** — `md_bc_skill_cashflow_review` with new line items: daycare (user's local quote — usually the biggest), diapers, formula, healthcare premium delta, reduced/eliminated DCFSA.
-6. **FSA / DCFSA election change** — qualifying event allows mid-year change. Dependent Care FSA cap (`md_facts` → `irs_contribution_limits.fsa_dependent_care_married_or_single`; MFS = half); enroll if both parents work.
+6. **FSA / DCFSA election change** — qualifying event allows mid-year change. Dependent Care FSA cap (`md_facts` → `irs_contribution_limits.fsa_dependent_care_married_or_single`; MFS = half); enroll if the parent works (unmarried) or both parents work (married — a spouse who is a full-time student or disabled counts as working). The election cannot exceed the lower earner's earned income.
 7. **Beneficiary Audit** — `md_el_skill_beneficiary_audit` to add baby as contingent (after spouse) on 401(k), IRA, life insurance. NEVER as primary on a retirement account for a minor without a trust.
 
 ### Day 30–60
@@ -80,7 +80,11 @@ description: 30/60/90-day runbook for a new baby (biological or adopted). Sequen
 - `event_date` — `YYYY-MM-DD` (due date pre-arrival; actual DOB / placement date after)
 - `today` — `YYYY-MM-DD`
 - `parent_ages` — list of integers; `marital_status` — `married` | `unmarried`; `state` — two-letter code
-- `both_parents_work` — boolean
+- `both_parents_work` — boolean (unmarried: true if the custodial parent works)
+- `spouse_student_or_disabled` — boolean (married, one spouse not working but a full-time student or unable to care for themselves; default false)
+- `lower_earner_income_usd` — number, earned income of the lower-earning parent (unmarried: the parent's own earned income)
+- `marginal_rate_pct` — number, federal marginal rate (for the DCFSA tax saving)
+- `baby_enrolled` — boolean, baby already added to a health plan (default false)
 - `health_plans` — list of `{ parent, tier: employee_only | employee_spouse | employee_child | family, premium_annual_usd, deductible_usd, oop_max_usd, qualifying_event_window_days }`
 - `dcfsa_offered` — boolean; `childcare_annual_usd` — number
 - `existing_term_life` — list of `{ insured, face_usd, years_remaining }`
@@ -105,7 +109,7 @@ description: 30/60/90-day runbook for a new baby (biological or adopted). Sequen
 1. **Phase** from `today` vs `event_date`: before → Pre-arrival; 0–30 days after → Day 0–30; 31–60 → Day 30–60; 61+ → Day 60–90+.
 2. **Deadlines**: health-insurance add = `event_date + qualifying_event_window_days` (30 if unknown); FSA/DCFSA change = same window; 60-day window for any plan whose SPD says 60. Show days remaining.
 3. **Plan comparison** (dual-income only): for each feasible configuration (family on parent A; family on parent B; each parent employee-only + child on the cheaper parent) compute `premiums + deductible` (expected-use case) and `premiums + oop_max` (worst case). Rank by worst case; tie → expected-use case.
-4. **DCFSA election** = `min(childcare_annual_usd remaining in plan year, DCFSA limit)`, pro-rated only if the plan says so.
+4. **DCFSA election** = `min(childcare_annual_usd remaining in plan year, DCFSA limit, lower_earner_income_usd)`, pro-rated only if the plan says so. **DCFSA eligible** = `marital_status = unmarried` and `both_parents_work`, or `married` and (`both_parents_work` or `spouse_student_or_disabled`). **DCFSA tax savings** = `election × (marginal_rate_pct + 7.65) / 100` (7.65 = `fica_employee_rate` + `medicare_employee_rate` from `md_facts` → `social_security_2026`, × 100; state tax not included).
 5. **Cashflow delta / month** = `(childcare_annual_usd + Δpremium_annual) / 12 + user-supplied diapers/formula estimate − DCFSA tax savings / 12`. Diapers/formula: **Ask**; if not given, show the line as "[ask]" rather than a number.
 6. **Sub-skill order** (fixed): Coverage Gap Audit → Life Insurance Needs → Basics Checklist → [add baby to plan] → Cashflow Review → [FSA/DCFSA change] → Beneficiary Audit → [SSN] → 529 Plan Review / Savings Account Selector → Withholding Check → [will with attorney] → schedule Annual Financial Review at `event_date + 6 months`.
 7. Rounding: cents internally; whole dollars reported.
@@ -116,7 +120,7 @@ Evaluate top to bottom; first match wins within each table.
 
 | # | Condition | Priority action |
 |---|---|---|
-| 1 | Days since event > window and baby not yet on a plan | Window missed — call HR/carrier today; next path is open enrollment |
+| 1 | Days since event > window and `baby_enrolled = false` | Window missed — call HR/carrier today; next path is open enrollment |
 | 2 | Phase = Day 0–30 | Add baby to health plan + FSA/DCFSA change first |
 | 3 | Phase = Pre-arrival and (`has_will = false` or `has_guardian_named = false`) | Guardian designation first (Basics Checklist) |
 | 4 | Phase = Pre-arrival | Term-life quotes for both parents (incl. stay-at-home parent) |
@@ -129,7 +133,7 @@ Evaluate top to bottom; first match wins within each table.
 
 | # | DCFSA | |
 |---|---|---|
-| 1 | `dcfsa_offered` and `both_parents_work` and `childcare_annual_usd` > 0 | Enroll at the step-4 amount |
+| 1 | `dcfsa_offered` and DCFSA eligible (step 4) and `childcare_annual_usd` > 0 | Enroll at the step-4 amount |
 | 2 | Otherwise | Do not enroll; note Child & Dependent Care Credit instead |
 
 ### Output template

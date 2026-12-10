@@ -1,7 +1,7 @@
 {
   "_meta": {
     "tax_year": 2026,
-    "last_verified": "2026-11-17",
+    "last_verified": "2026-12-09",
     "scope": "US federal only — state-specific rules and US-resident filing assumed unless noted.",
     "disclaimer": "Curated reference data. Always re-verify against the cited primary source before citing in client output, and prefer the user's actual plan/account documents when available.",
     "units": "Dollar amounts are USD numbers. Keys ending in `_rate` (and `rate` fields inside bracket tables) are fractions: 0.06 means 6%. Skill inputs named `_pct` are percents (6 = 6%), so multiply a `_rate` by 100 before using it as a `_pct`."
@@ -12,6 +12,7 @@
     "401k_employee_deferral": 24500,
     "401k_employee_deferral_catchup_age_50_plus": 8000,
     "401k_employee_deferral_catchup_age_60_to_63_secure_2_0": 11250,
+    "catchup_roth_required_prior_year_fica_wages_over": 150000,
     "401k_total_415c_limit_employee_plus_employer": 72000,
     "403b_employee_deferral": 24500,
     "457b_employee_deferral_governmental": 24500,
@@ -20,13 +21,16 @@
     "sep_ira_employer_max": 72000,
     "sep_ira_compensation_cap": 360000,
     "simple_ira_employee_deferral": 17000,
-    "simple_ira_catchup_age_50_plus": 3850,
+    "simple_ira_employee_deferral_higher_limit_plans": 18100,
+    "simple_ira_catchup_age_50_plus": 4000,
+    "simple_ira_catchup_age_50_plus_higher_limit_plans": 3850,
+    "simple_ira_catchup_age_60_to_63": 5250,
     "hsa_self_only": 4400,
     "hsa_family": 8750,
     "hsa_catchup_age_55_plus": 1000,
     "fsa_healthcare": 3400,
     "fsa_dependent_care_married_or_single": 7500,
-    "_notes": "Numbers above are illustrative projections for the 2026 plan year — confirm against the IRS notice for the year of use. Mark [UNSOURCED] if the official notice has not yet been released at the time of use. Dependent-care FSA raised to $7,500 by OBBBA (IRS Pub 15-B 2026). HDHP thresholds from Rev. Proc. 2025-19; from 2026, Exchange bronze and catastrophic plans are also HSA-compatible (OBBBA; IRS Notice 2026-5).",
+    "_notes": "Numbers above are illustrative projections for the 2026 plan year — confirm against the IRS notice for the year of use. Mark [UNSOURCED] if the official notice has not yet been released at the time of use. Dependent-care FSA raised to $7,500 by OBBBA (IRS Pub 15-B 2026). HDHP thresholds from Rev. Proc. 2025-19; from 2026, Exchange bronze and catastrophic plans are also HSA-compatible (OBBBA; IRS Notice 2026-5). SIMPLE: $17,000 deferral and $4,000 catch-up are the general amounts; $18,100 and $3,850 apply to the higher-limit plans of IRC §408(p)(2)(E); ages 60–63 catch-up $5,250 (Notice 2025-67). Catch-up contributions must be Roth when prior-year FICA wages from the same employer exceeded `catchup_roth_required_prior_year_fica_wages_over` (IRC §414(v)(7); Notice 2025-67).",
     "_label": "IRS 2026 limits",
     "fsa_dependent_care_married_filing_separately": 3750,
     "hdhp_min_deductible_self_only": 1700,
@@ -43,6 +47,24 @@
     "standard_deduction_mfs": 16100,
     "additional_standard_deduction_age_65_or_blind_mfj_per_qualifier": 1650,
     "additional_standard_deduction_age_65_or_blind_unmarried": 2050,
+    "senior_deduction_per_person_age_65_plus": 6000,
+    "senior_deduction_phaseout_start_mfj": 150000,
+    "senior_deduction_phaseout_start_other": 75000,
+    "senior_deduction_phaseout_rate": 0.06,
+    "charitable_itemized_floor_rate_of_agi": 0.005,
+    "charitable_non_itemizer_cash_deduction_mfj": 2000,
+    "charitable_non_itemizer_cash_deduction_other": 1000,
+    "itemized_deduction_value_cap_rate_top_bracket": 0.35,
+    "qualified_tips_deduction_max": 25000,
+    "qualified_overtime_deduction_max_mfj": 25000,
+    "qualified_overtime_deduction_max_other": 12500,
+    "tips_overtime_phaseout_start_mfj": 300000,
+    "tips_overtime_phaseout_start_other": 150000,
+    "tips_overtime_phaseout_per_1000_over": 100,
+    "car_loan_interest_deduction_max": 10000,
+    "car_loan_interest_phaseout_start_mfj": 200000,
+    "car_loan_interest_phaseout_start_other": 100000,
+    "car_loan_interest_phaseout_per_1000_over": 200,
     "brackets": [
       {
         "rate": 0.1,
@@ -96,6 +118,7 @@
     ],
     "niit_threshold_mfj": 250000,
     "niit_threshold_single": 200000,
+    "niit_threshold_mfs": 125000,
     "amt_exemption_mfj": 140200,
     "amt_exemption_single": 90100,
     "_label": "IRS 2026 brackets",
@@ -252,7 +275,7 @@
         "max": null
       }
     ],
-    "_notes": "Ordinary brackets for all four filing statuses from Rev. Proc. 2025-32 Tables 1–4; each table was checked against the cumulative-tax figures printed in the same table."
+    "_notes": "Ordinary brackets for all four filing statuses from Rev. Proc. 2025-32 Tables 1–4; each table was checked against the cumulative-tax figures printed in the same table. OBBBA (P.L. 119-21) items: senior deduction §70103 (2025–2028, reduced by 6% of MAGI over the start); tips §70201, overtime §70202 and car-loan interest §70203 deductions (2025–2028; reduced by the `_per_1000_over` dollars for each $1,000 of MAGI over the start); from 2026 itemized charitable gifts count only above 0.5% of the contribution base (≈ AGI) §70425, non-itemizers may deduct cash gifts up to the `charitable_non_itemizer_*` amounts (not to donor-advised funds) §70424, and §70111 trims itemized deductions by 2/37 of the lesser of the deductions or taxable income above the 37% bracket start — so their value tops out at about 35%. NIIT thresholds are statutory (IRC §1411(b))."
   },
   "social_security_2026": {
     "_source": "SSA 2026 COLA fact sheet; SSA earnings-test exempt amounts (ssa.gov/oact/cola/rtea.html); SSA FAQ KA-01897.",
@@ -411,9 +434,22 @@
       "8": 55720,
       "each_additional_person": 5680
     },
+    "household_size_to_fpl_for_ptc_coverage_year": {
+      "1": 15650,
+      "2": 21150,
+      "3": 26650,
+      "4": 32150,
+      "5": 37650,
+      "6": 43150,
+      "7": 48650,
+      "8": 54150,
+      "each_additional_person": 5500
+    },
     "aca_premium_tax_credit_eligibility_ceiling_through_2025": 4,
+    "aca_premium_tax_credit_eligibility_ceiling_fpl_multiple": 4,
     "aca_premium_tax_credit_eligibility_ceiling_post_2025_unless_extended": "back to 400% FPL cliff — verify legislation",
-    "_label": "HHS FPL 2026"
+    "_label": "HHS FPL 2026",
+    "_notes": "`household_size_to_fpl` is the 2026 guidelines. The premium tax credit for a coverage year uses the guidelines published the year before, so 2026 coverage uses `household_size_to_fpl_for_ptc_coverage_year` (the 2025 guidelines, Federal Register 2025-01377) and the 2026 table sets 2027 coverage. The enhanced credits ran 2021–2025; with no extension found, eligibility ends at `aca_premium_tax_credit_eligibility_ceiling_fpl_multiple` × FPL (the cliff) — confirm current law before relying on it. 48 contiguous states and DC; Alaska and Hawaii have their own tables."
   },
   "behavioral_assumptions_safe_defaults": {
     "_source": "Model assumptions — these are explicit modeling defaults, NOT facts. Always mark [ASSUMPTION: ...] when using.",

@@ -56,7 +56,7 @@ Verify:
 
 Common gotcha:
 - "Vested balance" vs "total balance" — only the vested portion is yours if you leave today.
-- 401(k) loans are repaid with AFTER-tax money but the original loaned amount was pre-tax — so retirement withdrawals of the repaid amount get taxed AGAIN. (Worth understanding before taking a loan.)
+- 401(k) loans: only the loan **interest** is taxed twice (paid with after-tax money, taxed again at withdrawal) — the principal is not, because the loan itself came out tax-free. The real costs are the market growth the borrowed money misses and the loan coming due (a taxable "loan offset" if unpaid) when you leave the employer. (Worth understanding before taking a loan.)
 
 ## Mortgage statement
 
@@ -64,13 +64,13 @@ Universal sections:
 - **Payment summary** — principal, interest, escrow (taxes + insurance), total payment, due date. Watch for any "principal-only" extras applied differently than you intended.
 - **Loan balance** — beginning, principal paid YTD, ending. In the first ~5-7 years of a 30-year, most of each payment is interest — don't be surprised.
 - **Escrow account** — current balance, year's projected disbursements (property tax due dates, hazard insurance renewal date), any shortage / surplus. Servicer must do an annual escrow analysis; shortages roll into a higher payment for 12 months.
-- **PMI** (if LTV > 80%) — monthly amount. **Removable at 80% LTV by request, automatic at 78%** — you have to ASK at 80%. Watch this.
+- **PMI** (if LTV > 80%) — monthly amount. **Removable at 80% LTV by request, automatic at 78%** — you have to ASK at 80%. Both figures are measured against the home's **original** value (purchase price or appraisal at closing) under the Homeowners Protection Act. FHA mortgage insurance (MIP) follows different rules and usually cannot be removed this way. Watch this.
 - **Year-end summary (sent in January)** — Form 1098 amounts: interest paid, points (if applicable), property taxes paid through escrow. These go on Schedule A if itemizing.
 
 Verify:
 - Property tax assessment ($X assessed value × millage) — if assessed value is wrong (often after a market downturn), file an appeal.
 - Hazard insurance premium — re-shop every 2-3 years; carriers price-walk.
-- LTV calc — if home value has risen and you're now at 80%, request PMI removal in writing.
+- LTV calc — at 80% of the **original** value, request PMI removal in writing (your legal right on a conventional loan in good standing). If the home has merely risen in value, removal on the **current** value is the servicer's / investor's policy, not a right — ask for its requirements (a new appraisal, and often a lower LTV such as 75% on a loan 2–5 years old) `[UNSOURCED — verify with servicer]`.
 
 Common gotcha:
 - An "extra principal" payment applied as "next month's payment" instead of principal-only — read the form carefully or use the servicer's "principal-only" option specifically.
@@ -123,7 +123,7 @@ Document literacy only. Whether your portfolio allocation is right, your withhol
 - `provider` — string; `statement_date` — `YYYY-MM-DD`
 - `confusing_lines` — list of strings, or empty
 - `statement_lines` — list of `{ section, label, value }` (masked), or null
-- Optional by type: `home_value_usd` and `loan_balance_usd` (mortgage, for LTV); `provider_bill_usd` (EOB, to reconcile); `ytd_employee_deferral_usd` (401(k))
+- Optional by type: `home_value_usd` and `loan_balance_usd` (mortgage, for current-value LTV); `original_home_value_usd` (mortgage — lesser of purchase price and appraisal at closing, for the PMI-removal LTV); `loan_type` (`conventional` | `fha` | `va` | `usda` | null); `provider_bill_usd` (EOB, to reconcile); `ytd_employee_deferral_usd` (401(k))
 
 ### Assumptions
 
@@ -133,7 +133,8 @@ Document literacy only. Whether your portfolio allocation is right, your withhol
 | Statement contents | Walk the generic sections; mark each value "not provided" | — |
 | 401(k) employee deferral limit (true-up check) | `md_facts` → `irs_contribution_limits.401k_employee_deferral` (+ catch-up keys by age) | `[IRS 2026 limits]` |
 | Home value for LTV | **Ask — no default** (appraisal or lender BPO; not an online estimate) | — |
-| PMI removal LTV (80% request / 78% automatic) | Statutory — Homeowners Protection Act; cite CFPB | — |
+| PMI removal LTV (80% request / 78% automatic, both on **original** value) | Statutory — Homeowners Protection Act; cite CFPB | — |
+| Original home value | **Ask — no default** (closing documents); without it only the current-value LTV is shown | — |
 
 ### Calculation method
 
@@ -141,7 +142,7 @@ Document literacy only. Whether your portfolio allocation is right, your withhol
 2. For each section: plain-language decode of each line present, then the **Verify** items listed for that section.
 3. Address every item in `confusing_lines` explicitly, in the order given.
 4. **Type checks** (only when the needed values are present):
-   - Mortgage LTV = `loan_balance_usd / home_value_usd × 100`, one decimal.
+   - Mortgage: **original-value LTV** = `loan_balance_usd / original_home_value_usd × 100` (the PMI-removal test); **current-value LTV** = `loan_balance_usd / home_value_usd × 100`; one decimal each.
    - EOB reconciliation: `provider_bill_usd − patient_responsibility`; > $0.00 → flag.
    - 401(k): `ytd_employee_deferral_usd` ≥ deferral limit before December → ask whether the plan has a match true-up.
    - Brokerage: any position with basis "noncovered" or blank → flag.
@@ -154,11 +155,13 @@ Next step — evaluate top to bottom; first match wins.
 | # | Condition | Next step |
 |---|---|---|
 | 1 | EOB reconciliation > $0 or out-of-network classification at an in-network facility | Call provider billing; cite No Surprises Act dispute process if unresolved |
-| 2 | Mortgage LTV ≤ 80 and PMI > $0 | Written PMI-removal request to servicer |
-| 3 | Missing/noncovered cost basis or missing beneficiary | Contact custodian with the specific fix |
-| 4 | `statement_type` ∈ {brokerage, 401k} and no flags | **Portfolio Review** (Investing Advisor) |
-| 5 | `statement_type = mortgage` and no flags | **Mortgage Strategy Review** (Real Estate Investor) |
-| 6 | Otherwise | "Nothing to fix — file it" |
+| 2 | Original-value LTV ≤ 80 and PMI > $0 and `loan_type` is not `fha` | Written PMI-removal request to servicer (Homeowners Protection Act) |
+| 3 | Current-value LTV ≤ 80 and PMI > $0 (original-value LTV > 80 or unknown, or `loan_type = fha`) | Ask the servicer for its appreciation-based PMI / MIP removal requirements — not an automatic right |
+| 4 | Missing/noncovered cost basis or missing beneficiary | Contact custodian with the specific fix |
+| 5 | 401(k) true-up check fired (step 4) | Ask the plan administrator / HR whether the plan has a year-end match true-up |
+| 6 | `statement_type` ∈ {brokerage, 401k} and no flags | **Portfolio Review** (Investing Advisor) |
+| 7 | `statement_type = mortgage` and no flags | **Mortgage Strategy Review** (Real Estate Investor) |
+| 8 | Otherwise | "Nothing to fix — file it" |
 
 ### Output template
 

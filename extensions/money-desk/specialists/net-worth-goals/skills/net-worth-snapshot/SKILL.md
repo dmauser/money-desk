@@ -82,6 +82,7 @@ Names match the `md_nw_skill_net_worth_snapshot` intake schema; all amounts USD,
 - `investment_gains_usd` — number; market gains since the most recent prior snapshot (optional)
 - `largest_single_holdings` — list of `{ name, value_usd }` (optional; e.g. single-stock RSU position, business interest)
 - `monthly_essentials_usd` — number (optional; for the cash-reserve check)
+- `carries_card_balance` — bool; true only if card balances are left unpaid past the due date and accrue interest (a statement balance paid in full each month is false)
 - `home_selling_cost_pct` — number (optional; for the conservative home value)
 
 ### Assumptions
@@ -92,6 +93,7 @@ Names match the `md_nw_skill_net_worth_snapshot` intake schema; all amounts USD,
 | Home market value | **Ask — no default** (cite Zillow/Redfin URL + date, appraisal, or comp) | — |
 | Home selling costs | **Ask — no default**; if not supplied the conservative home value is "Not applicable" | — |
 | HSA treatment | Whole HSA balance counted in Retirement & tax-advantaged (one consistent rule) | `[ASSUMPTION]` |
+| Carries a card balance | **Ask — no default** when `credit_card_balance` > 0 | — |
 | Monthly essentials | Cash-reserve check marked "Not applicable — essentials not supplied" | — |
 | Investment gains for savings-rate trend | Savings-rate line marked "Not applicable" | — |
 
@@ -101,7 +103,7 @@ Names match the `md_nw_skill_net_worth_snapshot` intake schema; all amounts USD,
 2. **Liabilities:** Mortgage = `mortgage_balance + rental_mortgage_balance`; Consumer = `auto_loans + student_loans + credit_card_balance`; Other = `other_debt`.
 3. `total_assets = Σ assets`; `total_liabilities = Σ liabilities`; `net_worth = total_assets − total_liabilities`.
 4. **Ratios** (1 decimal): liquid NW = Cash + Taxable − total_liabilities; investable NW = Cash + Taxable + Retirement; home-equity % = `(primary_home_value − mortgage_balance) ÷ net_worth × 100` (only if net_worth > 0); liability-to-asset = `total_liabilities ÷ total_assets` (2 decimals).
-5. **Thresholds:** home-equity % > 50 → "Concentrated"; liability-to-asset < 0.50 → "Healthy", ≥ 0.50 → "Elevated"; any single item (each asset line, each of `largest_single_holdings`) > 25% of net worth → concentration flag.
+5. **Thresholds:** home-equity % > 50 → "Concentrated"; liability-to-asset < 0.50 → "Healthy", ≥ 0.50 → "Elevated"; any single asset (`primary_home_value`, `rental_property_value`, `vehicle_value`, `other_assets`, each of `largest_single_holdings`) > 25% of net worth → concentration flag. Pooled account lines (`trad_retirement`, `roth_retirement`, `taxable_brokerage`, `hsa`, cash) are not single assets and are never flagged by themselves — a concentrated position inside them is reported through `largest_single_holdings`.
 6. **Conservative home value** (if `home_selling_cost_pct` given) = `primary_home_value × (1 − pct/100)`; shown alongside the headline, never replacing it.
 7. **Trend** (if `prior_snapshots`): sort by date; change vs each prior; YoY % = vs the snapshot closest to 365 days earlier (tie: the earlier one); savings-rate estimate = `(Δ NW − investment_gains_usd) ÷ annual_take_home_usd × 100` when both are given.
 8. **Cash-reserve check** (if `monthly_essentials_usd`): `cash_months = Cash ÷ monthly_essentials_usd`.
@@ -113,7 +115,7 @@ Evaluate top to bottom; the first match is the primary next step.
 
 | # | Condition | Next step |
 |---|---|---|
-| 1 | `credit_card_balance` > 0 | Debt Strategist — carried card balance first |
+| 1 | `credit_card_balance` > 0 and `carries_card_balance` = true | Debt Strategist — carried card balance first |
 | 2 | `net_worth` < 0 | Debt Strategist + Budget Coach |
 | 3 | `monthly_essentials_usd` not supplied, or `cash_months` < 3 | Emergency Fund Assessment |
 | 4 | Any concentration flag (single item > 25% of NW, excluding the primary home) | Investing Advisor — concentration review |

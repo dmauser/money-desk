@@ -51,10 +51,10 @@ Markdown report `./money-desk/net-worth-goals/emergency-fund-<YYYYMMDD>.md`:
 - **Math table** — essential outflow, current EF, months covered, target, gap.
 - **Why this target** — bullet list of modifiers.
 - **Account placement** — recommended split (e.g., "$10k HYSA for instant access; remaining $20k in 4-/8-/13-wk T-bill ladder for state-tax savings"). **Cite every HYSA / MMA / CD rate to a DepositAccounts.com URL (category or product page) with the as-of timestamp, tagged `[UNSOURCED — verify on issuer page]`, and link the bank/credit-union's own product page alongside it. Money-market mutual funds cite the fund issuer's 7-day-yield page; T-bills cite TreasuryDirect.gov or the brokerage's auction page.** For every option in the placement, show:
-  - **Expense ratio / net expense** — `n/a` for deposits; prospectus net-expense for MMFs (e.g. SPAXX 0.42%, VMFXX 0.11%, SWVXX 0.34%, VUSXX 0.09%); ETF net-expense for T-bill ETFs (SGOV 0.09%, BIL 0.135%).
+  - **Expense ratio / net expense** — `n/a` for deposits; the current prospectus net expense ratio for MMFs and T-bill ETFs, looked up on the fund issuer's page with its as-of date (never typed from memory — expense ratios change).
   - **Federal tax treatment** — all interest is ordinary income (1099-INT for deposits and T-bills; 1099-DIV for MMFs). No federal exemption.
-  - **State tax treatment** — HYSA / MMA / CD → fully state-taxable. Treasury MMFs / T-bill ETFs / direct T-bills → **state-tax-free** (IRC §103). Prime MMFs → partially state-taxable; multiply state tax by `(1 − USGO%)` using the fund's published year-end USGO breakdown.
-  - **After-tax APY** for this user's marginal fed + state brackets (cite `[USER-PROVIDED]` / `[ASSUMPTION]` / `[IRS 2026 limits]` via `md_facts`). This often flips the ranking for CA / NY / OR / HI / NJ / MN residents.
+  - **State tax treatment** — HYSA / MMA / CD → fully state-taxable. Treasury MMFs / T-bill ETFs / direct T-bills → **state-tax-free** (31 U.S.C. §3124). Prime and government MMFs → partially state-taxable; multiply state tax by `(1 − USGO%)` using the fund's published year-end USGO breakdown.
+  - **After-tax APY** for this user's marginal fed + state brackets (cite `[USER-PROVIDED]` / `[ASSUMPTION]` / `[IRS 2026 brackets]` via `md_facts`). This often flips the ranking for CA / NY / OR / HI / NJ / MN residents.
   - **Considerations** — liquidity (same-day ACH vs T+1 settle vs T-bill maturity), insurance type (FDIC / NCUA / SIPC / US govt full-faith-and-credit), $250k per-institution FDIC cap, reinvestment risk on CD ladders.
   Include a one-line "Primary rate source: DepositAccounts.com" footnote (note any one-off override the user requested for this turn).
 - **Build-up plan** — monthly contribution and months-to-target; sequenced with debt payoff if applicable.
@@ -86,6 +86,7 @@ Names match the `md_nw_skill_emergency_fund_assessment` intake schema; amounts a
 - `elevated_job_search_risk` — bool; recent health event, niche specialty, executive role, or near-retirement sequence risk (optional, default false)
 - `monthly_contribution_capacity_usd` — number; what the user can add per month (optional)
 - `marginal_federal_rate_pct`, `marginal_state_rate_pct` — numbers (for after-tax yield ranking)
+- `filing_status` — `mfj` | `single` | `hoh` | `mfs`; `taxable_income_usd` — number (both optional; only to derive the federal marginal rate when it is not given)
 - `placement_options` — list of `{ name, type (hysa | mma | treasury_mmf | govt_mmf | prime_mmf | tbill | tbill_etf | cd), apy_pct, usgo_pct?, source_url, as_of_date }`
 
 ### Assumptions
@@ -95,7 +96,7 @@ Names match the `md_nw_skill_emergency_fund_assessment` intake schema; amounts a
 | EF balance, essentials, income type, tenure, health insurance | **Ask — no default** (if essentials can't be itemized, run Cashflow Review first) | — |
 | High-interest debt | $0 | `[ASSUMPTION]` |
 | Elevated job-search risk | false | `[ASSUMPTION]` |
-| Marginal federal rate | **Ask — no default** (derive from `md_facts` → `income_tax_brackets_mfj_2026.brackets` if taxable income and filing status are given) | `[IRS 2026 limits]` |
+| Marginal federal rate | **Ask — no default** (derive from `md_facts` → `income_tax_brackets_mfj_2026.brackets` / `.brackets_single` / `.brackets_hoh` / `.brackets_mfs` by `filing_status` if `taxable_income_usd` and `filing_status` are given) | `[IRS 2026 brackets]` |
 | Marginal state rate | **Ask — no default** | — |
 | Current deposit / MMF / T-bill yields | **Ask — no default**; look up per the deposit-rate source policy (DepositAccounts.com, fund 7-day yield page, TreasuryDirect) | `[UNSOURCED — verify on issuer page]` |
 | Long-run equity real return (opportunity cost of excess) | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate` (decimal; 0.06 = 6%) | `[ASSUMPTION]` |
@@ -103,6 +104,8 @@ Names match the `md_nw_skill_emergency_fund_assessment` intake schema; amounts a
 | Starter EF | $2,000 (upper end of the $1k–$2k starter convention) | `[ASSUMPTION]` |
 
 ### Calculation method
+
+> **Calculator:** `md_calc` → `federal_income_tax` for ordinary tax, marginal rate and bracket headroom. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
 
 1. `months_covered = current_balance ÷ monthly_essentials`, 1 decimal. HELOC and Roth contributions are excluded.
 2. `target_months` = first matching row of Decision table A.
@@ -132,9 +135,10 @@ Names match the `md_nw_skill_emergency_fund_assessment` intake schema; amounts a
 |---|---|---|
 | B1 | `high_interest_debt_usd` > 0 and `current_balance` < $2,000 | Build starter EF to $2,000 → route high-interest debt to Debt Strategist → then full EF |
 | B2 | `high_interest_debt_usd` > 0 and `current_balance` ≥ $2,000 and gap > 0 | Hold the EF; extra cash to debt payoff first (Debt Strategist), then resume build-up |
-| B3 | gap > 0 | Build up — contribution and months-to-target per step 4 |
-| B4 | `current_balance` > 1.5 × `target_usd` | Over-funded — deploy `excess_usd` (Goal-Based Savings Plan / Investing Advisor) |
-| B5 | Otherwise | Fully funded — maintain; re-place per step 7 if the current account is not the top option |
+| B3 | `high_interest_debt_usd` > 0 (gap ≤ 0) | EF is at or above target — keep `target_usd`; put every dollar above it toward the high-interest debt (Debt Strategist) before any investing |
+| B4 | gap > 0 | Build up — contribution and months-to-target per step 4 |
+| B5 | `current_balance` > 1.5 × `target_usd` | Over-funded — deploy `excess_usd` (Goal-Based Savings Plan / Investing Advisor) |
+| B6 | Otherwise | Fully funded — maintain; re-place per step 7 if the current account is not the top option |
 
 ### Output template
 

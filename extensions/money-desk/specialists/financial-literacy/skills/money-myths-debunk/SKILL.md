@@ -68,7 +68,7 @@ description: Evidence-based correction of common money myths. Each myth gets the
 
 ### "Get a 30-year mortgage and invest the difference — you'll come out ahead vs a 15-year"
 - **Verdict: IT DEPENDS** (and behaviorally it's MOSTLY FALSE).
-- **Kernel of truth:** Math: if you actually invest the payment difference into equities at ~7% real, you historically beat the ~6-7% mortgage rate over 15-20 years. So in spreadsheet land, yes.
+- **Kernel of truth:** Math: compare like with like — the long-run equity return in nominal terms (`md_facts` → `behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate` + `long_term_inflation_rate`, both fractions) against the mortgage rate, which is nominal. If you actually invest the payment difference and the nominal equity return stays above your rate over 15-20 years, you come out ahead. So in spreadsheet land, often yes — by a thin margin at today's rates.
 - **Evidence:** Almost nobody actually invests the difference. They spend it. The 15-year payer forced-saves ~30-40% more equity than the "30-year + invest" cohort over the same period (Federal Reserve Survey of Consumer Finances data).
 - **Better model:** Pick the loan term you'll actually behave well under. For most people that's 30-year if they DO have an automated investing habit; 15-year if they don't.
 - **Pointer:** **Rent vs Buy** for the broader decision, **Behavioral Coach** for the discipline question.
@@ -76,7 +76,7 @@ description: Evidence-based correction of common money myths. Each myth gets the
 ### "Pay off your mortgage early — debt-free is always better"
 - **Verdict: IT DEPENDS.**
 - **Kernel of truth:** Guaranteed return = mortgage rate (after-tax), risk-free, and the psychological win of no mortgage is real.
-- **Evidence:** If your mortgage is 3.0% from 2021 refis and you can buy 5%+ Treasuries / 7%+ in equities, extra payments are mathematically dominated by investing — but the gap closes fast at 7%+ mortgage rates.
+- **Evidence:** If your mortgage is 3.0% from 2021 refis and Treasuries or the long-run nominal equity return (`md_facts` real return + inflation) pay clearly more, extra payments are mathematically dominated by investing — but the gap closes fast at 7%+ mortgage rates.
 - **Better model:** At < 5% mortgage rate, invest the extra; at 5-7%, it's a wash and behavioral preference wins; at > 7%, lean toward extra principal.
 - **Pointer:** **Debt Strategist** for personalized payoff vs invest trade-off.
 
@@ -108,7 +108,7 @@ General evidence-based education. Whether the myth applies to YOUR specific situ
 | Assumption | If the user doesn't supply it | Tag |
 |---|---|---|
 | Current-year limits in evidence text (e.g. 401(k) limit) | `md_facts` → `irs_contribution_limits.401k_employee_deferral` etc. | `[IRS 2026 limits]` |
-| Long-run return used in "invest the difference" math | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate` | `[ASSUMPTION]` |
+| Long-run return used in "invest the difference" math | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate` (real, a fraction); add `.long_term_inflation_rate` for the nominal return before comparing with a mortgage rate | `[ASSUMPTION]` |
 | Study statistics (DALBAR, CFPB, SCF, best-days studies) | Cite the named primary source via `md_sources`; else `[UNSOURCED]` + "verify" | `[UNSOURCED]` |
 | User's mortgage rate (payoff myth) | **Ask — no default**; without it, show all three bands | — |
 

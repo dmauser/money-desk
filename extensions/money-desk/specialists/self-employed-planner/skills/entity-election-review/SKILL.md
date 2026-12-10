@@ -23,7 +23,7 @@ description: For a sole prop / single-member LLC owner, analyze whether electing
 1. **Compute payroll-tax savings ceiling.**
    - As sole prop: net SE × 92.35% × 15.3% SE tax (SS portion up to `social_security_2026.wage_base`; then 2.9% Medicare on remainder; Additional Medicare above $200k/$250k).
    - As S-corp: pay yourself reasonable W-2 wages → FICA (employee 7.65% + employer 7.65% = 15.3% on wage). Remaining net (distributions) NOT subject to FICA.
-   - **Savings = 15.3% × (net SE − reasonable W-2 wage)**, capped at SS wage base for the SS portion.
+   - **Savings = 15.3% × (net SE − reasonable W-2 wage)**, capped at SS wage base for the SS portion. If the owner has other W-2 wages, the S-corp still owes its own 6.2% employer share on the new wage — this can turn the saving negative (Determinism rules step 4).
 2. **Estimate reasonable compensation.**
    - IRS scrutiny: low-balling W-2 wage is the #1 audit trigger for S-corps.
    - Methods: market-rate-for-the-role survey (BLS, RC Reports, salary.com); profit-split methods; or rule-of-thumb "60/40 wage/distribution" — flag that rule-of-thumb is risky if audited; defensible benchmark is better.
@@ -77,10 +77,10 @@ Markdown report `./money-desk/self-employed-planner/s-corp-election-<YYYYMMDD>.m
 ### Input keys
 
 - `current_entity` — `sole_prop` | `smllc` | `partnership` | `s_corp`
-- `net_se_income_prior_usd` — number; prior-year Schedule C net (or K-1 SE earnings)
+- `net_se_income_prior_usd` — number; prior-year Schedule C net (or K-1 SE earnings); reported as trend context only, not used in the calculation
 - `net_se_income_current_usd` — number; current-year projection
 - `net_se_income_3yr_avg_usd` — number; expected 3-year average; optional
-- `filing_status` — `single` | `mfj` | `mfs` | `hoh`
+- `filing_status` — `single` | `mfj` | `mfs` | `hoh`; reported context only (Additional Medicare is excluded from the comparison), not used in the calculation
 - `other_ss_wages_usd` — number; the owner's other W-2 Social Security wages this year; default 0
 - `state` — two-letter code
 - `reasonable_comp_usd` — number; benchmarked W-2 salary for the role
@@ -108,7 +108,7 @@ Compute in cents; report whole dollars. md_facts rates are decimals.
 1. **Planning income** `N = min(net_se_income_current_usd, net_se_income_3yr_avg_usd)` if the average is supplied, else `net_se_income_current_usd`.
 2. **Sole-prop SE tax.** `b = N × 0.9235`; `room = max(0, wage_base − other_ss_wages_usd)`; `se_tax = 2 × fica_employee_rate × min(b, room) + 2 × medicare_employee_rate × b`.
 3. **Wage** `W = reasonable_comp_usd`, or `0.60 × N` if absent. If `W ≥ N`, skip to Decision rule 2.
-4. **S-corp FICA** (employee + employer) on `W`: `fica = 2 × fica_employee_rate × min(W, room) + 2 × medicare_employee_rate × W`.
+4. **S-corp FICA** (employee + employer) on `W`: `fica = fica_employee_rate × min(W, wage_base) + fica_employee_rate × min(W, room) + 2 × medicare_employee_rate × W`. The S-corp is a separate employer, so its own Social Security share is owed on `W` up to the full wage base; only the employee share is limited by `room` (excess Social Security withheld across employers is credited on Form 1040).
 5. **Gross savings** `S = se_tax − fica`.
 6. **Admin** `A = sum of the four admin inputs` (or the $5,000 fallback).
 7. **Net benefit** `B = S − A`.

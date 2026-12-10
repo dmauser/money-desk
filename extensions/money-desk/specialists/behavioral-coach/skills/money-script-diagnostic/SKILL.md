@@ -63,7 +63,7 @@ A short 12-item questionnaire (three items per script). Ask the user to rate eac
 
 **Money Worship dominant:**
 - Pitfalls: lifestyle inflation that erases raises, "next milestone" thinking, susceptibility to get-rich-quick pitches, FOMO on hot assets.
-- Guardrails: pre-commit the next raise allocation (default 50% raise → savings increase, 50% → lifestyle); automated savings-rate ratchet; written 24-hour rule on any "this is THE opportunity" pitch.
+- Guardrails: pre-commit the next raise allocation (default 50% of the net raise → investments, 25% → joint goals, 25% → lifestyle — the same split as Lifestyle Inflation Audit); automated savings-rate ratchet; written 24-hour rule on any "this is THE opportunity" pitch.
 
 **Money Status dominant:**
 - Pitfalls: car/house over-spending, hidden debt to maintain appearance, inability to accept temporary downward mobility (e.g., during a sabbatical or job change), brittle to identity loss in a layoff.
@@ -104,7 +104,7 @@ Analysis only. This is a triage proxy — not the validated full KMSI instrument
 | Any of the 12 item scores | **Ask — no default** (never infer a score from conversation) | — |
 | Retirement contribution "legal max" (Avoidance guardrail) | `md_facts` → `irs_contribution_limits.401k_employee_deferral`, `ira_traditional_or_roth` | `[IRS 2026 limits]` |
 | Status guardrail percentages (28% PITI; new car < 35% of gross) | Skill convention stated in this file | `[ASSUMPTION]` |
-| Raise allocation default (50% savings / 50% lifestyle) | Skill convention stated in this file | `[ASSUMPTION]` |
+| Raise allocation default (50% investments / 25% joint goals / 25% lifestyle) | Skill convention stated in this file | `[ASSUMPTION]` |
 
 ### Calculation method
 

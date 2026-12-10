@@ -74,7 +74,15 @@ so a reviewer with finance expertise can check it.
 Never hard-code year-specific limits or thresholds in a skill; reference
 the `md_facts` topic and key instead (add the figure to
 `extensions/money-desk/data/facts-2026.json` with its primary source if
-it's missing).
+it's missing, and to every later `facts-<year>.json` — the year tests
+require each year to carry every 2026 key).
+
+**Adding a tax year.** Copy the newest `facts-<year>.json`, rename its
+topics for the new year (`medicare_2027` → `medicare_2028`), update each
+value from the primary release, and set any figure that is not yet
+published to `null` with a line in `_meta.not_yet_published`. Never carry
+a number forward unverified. Skills keep referring to the 2026 topic
+names; the loader maps them.
 
 Aim for ~60–160 lines. Quality beats length.
 

@@ -31,7 +31,7 @@ description: Plan Medicare enrollment (Parts A/B/D, Medigap vs Medicare Advantag
    - Medicare Advantage (Part C): lower premium, network-restricted, often includes drug + dental, but worst-case OOP can be high; switching back to Medigap later is hard (medical underwriting outside the 6-month Medigap open enrollment).
    - Decision frame: predictability + access (Medigap) vs low cost + bundled extras (Advantage); the pick follows Decision rules table A below.
 4. **IRMAA modeling.**
-   - Cite year's brackets explicitly (they shift annually): `md_facts` → `medicare_2026.irmaa_brackets_mfj_part_b_total_monthly` / `.irmaa_brackets_single_part_b_total_monthly`. Part D surcharges and MFS tiers are not in `md_facts` — source via `md_sources` or tag `[UNSOURCED]`.
+   - Cite year's brackets explicitly (they shift annually): `md_facts` → `medicare_2026.irmaa_brackets_mfj_part_b_total_monthly` / `.irmaa_brackets_single_part_b_total_monthly`. Part D surcharges: `medicare_2026.irmaa_part_d_monthly_adjustment_by_tier` (same tiers). MFS tiers are not in `md_facts` — source via `md_sources` or tag `[UNSOURCED]`.
    - 2-year MAGI lookback: 2026 IRMAA = 2024 MAGI.
    - Married filing separately has much harsher brackets — flag for divorced/separated users.
    - Surcharges apply to BOTH Part B and Part D.
@@ -76,6 +76,7 @@ description: Plan Medicare enrollment (Parts A/B/D, Medigap vs Medicare Advantag
 - `current_coverage_source` — `employer` | `spouse_employer` | `aca` | `cobra` | `retiree` | `none`
 - `employer_20_plus_employees` — bool; `actively_working` — bool; `group_coverage_end_yyyy_mm` — string (optional)
 - `ss_claim_yyyy_mm` — string, month Social Security benefits start (optional)
+- `medicare_part_a_start_yyyy_mm` — string, month the user will apply for (or did start) Part A when delaying Medicare past 65 (optional)
 - `hsa_contributing` — bool
 - `life_changing_event` — `none` | `marriage` | `divorce` | `death_of_spouse` | `work_stoppage` | `work_reduction` | `loss_of_income_property` | `loss_of_pension` | `employer_settlement`; `life_changing_event_yyyy` — integer
 - `uncovered_months_part_b`, `uncovered_months_part_d` — integers, months without creditable coverage after the IEP (default 0)
@@ -106,9 +107,9 @@ description: Plan Medicare enrollment (Parts A/B/D, Medigap vs Medicare Advantag
 2. **IEP** = 3 months before M65 through 3 months after (7 months). **Medigap open enrollment** = 6 months starting the month Part B begins.
 3. **Part B timing.** If `actively_working` and `employer_20_plus_employees` and coverage is through that employment (own or spouse's), Part B may be delayed; SEP = 8 months from `group_coverage_end_yyyy_mm` or employment end, whichever is first. Otherwise enroll in the IEP. COBRA and retiree coverage do not count for delaying Part B.
 4. **Late penalties.** Part B: `10% × floor(uncovered_months_part_b / 12)` of the standard premium, for life. Part D: `1% × uncovered_months_part_d × part_d_base_beneficiary_premium_monthly`, rounded to the nearest $0.10, for life.
-5. **HSA stop month.** If `ss_claim_yyyy_mm` is after M65, Part A is retroactive the earlier of 6 months or M65: `hsa_stop = max(M65, ss_claim_yyyy_mm − 6 months)`; else `hsa_stop = M65`. Allowed HSA contribution for that year = annual limit × (months of eligibility before `hsa_stop`) / 12, rounded down to the dollar.
-6. **IRMAA lookup** for each premium year Y in [`premium_year`, `premium_year`+1, `premium_year`+2]: MAGI year = Y − `irmaa_lookback_years`; use actual MAGI if known, else projected. Tier = first row whose `magi_max` is null or `MAGI ≤ magi_max`. Annual Part B surcharge per person = 12 × (tier `part_b_total` − `part_b_base_premium_monthly`). For `mfj`, multiply by the number of spouses on Medicare in Y.
-7. **Cliff distance.** `headroom` = tier `magi_max` − MAGI (null for the top tier). `overshoot` = MAGI − the previous tier's `magi_max` (0 in the base tier). `cliff_cost` = 12 × (tier total − previous tier total) × persons.
+5. **HSA stop month.** `t` = the earlier of `ss_claim_yyyy_mm` and `medicare_part_a_start_yyyy_mm` (whichever are supplied). If `t` is after M65, Part A is retroactive up to 6 months but not before M65: `hsa_stop = max(M65, t − 6 months)`. If `t` is at or before M65, or the user enrolls in the IEP (not delaying under step 3), `hsa_stop = M65`. If the user is delaying Medicare under step 3 and neither date is supplied, do not set a stop month: report "HSA contributions may continue while no part of Medicare is in force — stop 6 months before applying for Part A or Social Security" and ask for the planned date. Allowed HSA contribution for that year = annual limit × (months of eligibility before `hsa_stop`) / 12, rounded down to the dollar.
+6. **IRMAA lookup** for each premium year Y in [`premium_year`, `premium_year`+1, `premium_year`+2]: MAGI year = Y − `irmaa_lookback_years`; use actual MAGI if known, else projected. Tier = first row whose `magi_max` is null or `MAGI ≤ magi_max`. Annual Part B surcharge per person = 12 × (tier `part_b_total` − `part_b_base_premium_monthly`). Annual Part D surcharge per person = 12 × the same tier's entry in `irmaa_part_d_monthly_adjustment_by_tier` (tiers in the same order; 0 for a person with no Part D / MA-PD coverage). Annual IRMAA surcharge per person = Part B surcharge + Part D surcharge. For `mfj`, multiply by the number of spouses on Medicare in Y.
+7. **Cliff distance.** `headroom` = tier `magi_max` − MAGI (null for the top tier). `overshoot` = MAGI − the previous tier's `magi_max` (0 in the base tier). `cliff_cost` = 12 × ((tier `part_b_total` − previous tier `part_b_total`) + (tier Part D adjustment − previous tier Part D adjustment)) × persons.
 8. **SSA-44 test.** Eligible when `life_changing_event` ≠ `none` and the event year's projected MAGI falls in a lower tier than the lookback-year MAGI.
 9. **Medigap vs Advantage expected-cost comparison** (only if quotes supplied), annual: Medigap worst case = 12 × (`medigap_monthly_premium_usd` + `part_d_monthly_premium_usd`) + `part_b_deductible_annual` (Plan G convention); Advantage worst case = 12 × `ma_monthly_premium_usd` + `ma_moop_usd`. Base case for both = premiums only. Part B premium and IRMAA are identical in both and excluded.
 10. Compute in cents; report monthly premiums to the cent and annual totals to whole dollars. If a lookback MAGI is missing, report the tier as "Unknown — MAGI needed" and skip steps 7–8 for that year.
@@ -170,7 +171,7 @@ Two independent tables, each evaluated top to bottom; the first match wins.
 |---|---|---|
 
 ## MAGI vs tiers
-| Premium year | MAGI year | MAGI | Tier | Annual surcharge | Headroom | Overshoot | Action (rule #) |
+| Premium year | MAGI year | MAGI | Tier | Annual surcharge (B + D) | Headroom | Overshoot | Action (rule #) |
 |---|---|---|---|---|---|---|---|
 
 ## SSA-44 appeal

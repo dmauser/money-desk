@@ -30,7 +30,7 @@ description: Line-by-line decode of a pay stub. Names every deduction (FIT / FIC
 
 ## Common red flags to check for
 
-- **FICA OASDI (Social Security 6.2%)** stops at the annual wage base (2026 wage base in `md_facts`); if your YTD gross > wage base and OASDI is still being deducted, that's an over-withholding error.
+- **FICA OASDI (Social Security 6.2%)** stops at the annual wage base (2026 wage base in `md_facts`); if your YTD FICA wages at this employer were already at the wage base before this pay period and OASDI is still being deducted, that's an over-withholding error. The paycheck that crosses the base still shows OASDI on the part below it. After a mid-year job change each employer starts its own count — not an error; the excess comes back as a credit on your tax return.
 - **Medicare Additional 0.9%** kicks in over $200k YTD wages (single threshold — employer doesn't know your filing status). If you'll file jointly and you + spouse stay under $250k, you'll get the excess back at tax time, but you can plan around it.
 - **Federal withholding flat % look wrong** — most common cause is a stale W-4 (multiple jobs, second-income spouse, side-income, RSU vests) → withholding is calibrated to a single W-2 view and will under-withhold.
 - **State tax for a state you don't live in** after a move — employer's payroll wasn't updated.
@@ -45,7 +45,7 @@ Use the skeleton in **Determinism rules → Output template** below — it is th
 
 ## Citations
 
-- 2026 FICA wage base, OASDI / Medicare rates, Additional Medicare threshold, bracket-aligned supplemental withholding rate → `md_facts` (cite as `[IRS 2026 limits]` / `[SSA 2026]`).
+- 2026 FICA wage base, OASDI / Medicare rates, Additional Medicare rate → `md_facts` (cite as `[SSA 2026]`). The employer's $200,000 Additional-Medicare trigger and the 22% supplemental withholding rate are not in `md_facts` — IRS Pub 15 via `md_sources`, else `[UNSOURCED]`.
 - IRS Pub 15 / 15-T (employer's tax guide and withholding methods).
 - State withholding rates → state DOR; cite `[UNSOURCED]` if not in `md_facts` and tell the user to verify.
 
@@ -63,7 +63,7 @@ This explains the stub; it doesn't recommend a new W-4. For a personal withholdi
 - `gross_usd`, `net_usd` — numbers (current period), `ytd_gross_usd` — number
 - `filing_status` — `single` | `mfj` | `mfs` | `hoh` (from W-4)
 - `residence_state`, `work_state` — two-letter codes
-- `hdhp_enrolled` — boolean or null
+- `hdhp_enrolled` — boolean or null (true = HSA-eligible coverage: an HDHP, or from 2026 a Marketplace bronze or catastrophic plan)
 - `elected_401k_pct` — number or null (what the user believes they elected)
 
 ### Assumptions
@@ -95,7 +95,7 @@ Red-flag checks — evaluate **every** row; list each that fires. Then the next 
 
 | # | Red flag condition | Flag text |
 |---|---|---|
-| 1 | YTD FICA wages > wage_base and OASDI > $0 this period | OASDI over-withheld past wage base |
+| 1 | Prior-YTD FICA wages at this employer (YTD before this period) ≥ wage_base and OASDI > $0 this period | OASDI over-withheld past wage base |
 | 2 | OASDI or Medicare off by > $1.00 (steps 4–5) | FICA calculation mismatch |
 | 3 | State tax line for a state ≠ `residence_state` and ≠ `work_state` | Wrong state — payroll not updated |
 | 4 | 401(k) mismatch > 0.5 points | 401(k) election miscoded |
@@ -106,8 +106,8 @@ Red-flag checks — evaluate **every** row; list each that fires. Then the next 
 
 | # | Next step | |
 |---|---|---|
-| 1 | Flag 3, 4, 5 or 7 fired | Contact payroll / HR with the specific fix |
-| 2 | Flag 1, 2 or 6 fired, or FIT annualized looks inconsistent with filing status | **Withholding Check** (Tax Planner) |
+| 1 | Flag 1, 2, 3, 4, 5 or 7 fired | Contact payroll / HR with the specific fix (FICA is set by payroll — a W-4 cannot change it) |
+| 2 | Flag 6 fired, or FIT annualized looks inconsistent with filing status | **Withholding Check** (Tax Planner) |
 | 3 | Otherwise | "You're all set — nothing to do" |
 
 ### Output template

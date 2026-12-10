@@ -29,7 +29,7 @@ Four families × tax-treatment matrix:
 | **Retirement — pre-tax** | Traditional IRA (deductible) | Deducted (income-limited if covered by employer plan) | Tax-deferred | Taxed as ordinary income | `ira_traditional_or_roth` + `ira_catchup_age_50_plus` |
 | **Retirement — Roth** | Roth 401(k) | Taxed | Tax-free | Tax-free if 5+ yr + 59½ | `401k_employee_deferral` + catch-up as above |
 | **Retirement — Roth** | Roth IRA | Taxed (income-limited; Backdoor if over) | Tax-free | Tax-free if 5+ yr + 59½; contributions accessible anytime | `ira_traditional_or_roth` + `ira_catchup_age_50_plus` |
-| **Health** | HSA (HDHP-only) | Deducted | Tax-free | Tax-free for qualified medical (any age); ordinary income for non-medical 65+ | `hsa_self_only` / `hsa_family` + `hsa_catchup_age_55_plus` (55+) |
+| **Health** | HSA (needs an HDHP, or from 2026 a Marketplace bronze or catastrophic plan) | Deducted | Tax-free | Tax-free for qualified medical (any age); ordinary income for non-medical 65+ | `hsa_self_only` / `hsa_family` + `hsa_catchup_age_55_plus` (55+) |
 | **Health** | FSA | Deducted | n/a (use-it-or-lose-it) | Tax-free for qualified medical | `fsa_healthcare` |
 | **Education** | 529 | Taxed federal (state deduction in ~30 states) | Tax-free | Tax-free for qualified education | no federal limit; gift exclusion `estate_and_gift_2026.annual_gift_exclusion_per_donee`/yr; 5× that with the 5-yr front-load election |
 | **Kids' wealth** | Custodial UTMA / UGMA | Taxed (kiddie tax may apply on growth) | Kiddie tax | Taxed (kiddie-tax bands) | n/a |
@@ -41,10 +41,10 @@ Four families × tax-treatment matrix:
 1. **Stabilize.** Checking with 1 month essentials + minimum payments on all debt.
 2. **Free money.** 401(k) up to the full employer match. (Most common 100% return you'll ever get.)
 3. **Kill toxic debt.** Any debt with APR > 8% gets paid off before further investing.
-4. **HSA max** (if HDHP-enrolled) — triple-tax-advantaged, the best account in the code.
+4. **HSA max** (if covered by an HDHP, or from 2026 a Marketplace bronze or catastrophic plan) — triple-tax-advantaged, the best account in the code.
 5. **Roth IRA** (or Backdoor Roth if over the income limit).
 6. **Rest of 401(k)** up to the employee limit (`md_facts` → `irs_contribution_limits.401k_employee_deferral`).
-7. **Emergency fund** to 3-6 months essentials. (Most teachers say "fund this first"; behavioral evidence says people who fund their emergency fund first never get to step 2-6 because life keeps eating it. Two months in the HYSA, then back to the waterfall, is the modern compromise.)
+7. **Emergency fund** to 3-6 months essentials. (Most teachers say "fund this first"; behavioral evidence says people who fund their emergency fund first never get to step 2-6 because life keeps eating it. The one-month buffer from step 1, then the waterfall, then finishing the fund here, is the modern compromise.)
 8. **Mega Backdoor Roth** (if your 401(k) plan supports after-tax + in-plan conversion) — up to `401k_total_415c_limit_employee_plus_employer` − `401k_employee_deferral` − employer contributions of extra Roth space.
 9. **Taxable brokerage** for anything past step 8 or for goals before age 59½.
 10. **529** for kids' education (some states give an immediate deduction — capture that first even before step 7-8 if your state offers it).
@@ -84,7 +84,7 @@ Educational map only. The personalized order — especially the trade-offs betwe
 - `existing_accounts` — list of account types from the map (e.g. `checking`, `hysa`, `traditional_401k`, `roth_ira`, `hsa`, `529`), or empty
 - `age` — integer or null (catch-up columns)
 - `has_employer_match` — boolean or null; `contributing_to_match` — boolean or null
-- `hdhp_enrolled` — boolean or null
+- `hdhp_enrolled` — boolean or null (true = HSA-eligible coverage: an HDHP, or from 2026 a Marketplace bronze or catastrophic plan)
 - `highest_debt_apr_pct` — number or null
 - `emergency_fund_months` — number or null (months of essentials in cash)
 - `plan_allows_after_tax_and_conversion` — boolean or null

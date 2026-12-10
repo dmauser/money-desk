@@ -73,8 +73,8 @@ description: Scan taxable brokerage lots for unrealized losses suitable for tax-
 |---|---|---|
 | Lots, prices, basis, acquisition dates | **Ask — no default** | — |
 | Federal ordinary and LTCG rate — MFJ | Bracket containing `taxable_income_usd` in `md_facts` → `income_tax_brackets_mfj_2026.brackets` / `ltcg_qualified_dividend_brackets_mfj` | `[IRS 2026 brackets]` |
-| Federal rates — other statuses | Not in md_facts — look up via `md_sources`, else tag `[UNSOURCED]` | `[UNSOURCED]` |
-| NIIT | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `niit_threshold_single`; 3.8% | `[IRS 2026 brackets]` |
+| Federal rates — other statuses | Single: `.brackets_single`, `.ltcg_qualified_dividend_brackets_single`; HoH: `.brackets_hoh`, `.ltcg_qualified_dividend_brackets_hoh`; MFS: `.brackets_mfs`, `.ltcg_qualified_dividend_brackets_mfs` (all under `md_facts` → `income_tax_brackets_mfj_2026`) | `[IRS 2026 brackets]` |
+| NIIT | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `niit_threshold_mfs` / `niit_threshold_single` (single and HoH); 3.8%; applies to short-term and long-term gains alike | `[IRS 2026 brackets]` |
 | State marginal rate | **Ask — no default** | `[USER-PROVIDED]` |
 | Harvest floor per lot | $200 (this skill's convention) | `[ASSUMPTION]` |
 | Ordinary-income offset cap | $3,000 ($1,500 MFS), statutory | — |
@@ -82,6 +82,8 @@ description: Scan taxable brokerage lots for unrealized losses suitable for tax-
 | Substantially identical | Same ticker, or a fund tracking the **same index** from a different issuer = substantially identical (conservative) | `[ASSUMPTION]` |
 
 ### Calculation method
+
+> **Calculator:** `md_calc` → `federal_income_tax` for ordinary tax, marginal rate and bracket headroom. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
 
 Compute in cents; report whole dollars.
 
@@ -93,7 +95,7 @@ Compute in cents; report whole dollars.
    - `st = ytd_realized_st_gain_usd + H_st`; `lt = ytd_realized_lt_gain_usd + H_lt − capital_loss_carryforward_usd` (carryforward applied to LT first — show it).
    - If one is negative and the other positive, net them.
    - Net loss remaining → ordinary offset `min(|net|, cap)`; excess = new carryforward.
-6. **Tax saved** = tax before − tax after, valuing ST gain at `m_ord + s`, LT gain at `m_ltcg + niit + s`, ordinary offset at `m_ord + s`. New carryforward is listed, valued at $0 this year.
+6. **Tax saved** = tax before − tax after, valuing ST gain at `m_ord + niit + s`, LT gain at `m_ltcg + niit + s`, ordinary offset at `m_ord + s`. New carryforward is listed, valued at $0 this year.
 7. **Replacement** for each harvested ticker: a fund tracking a **different index** in the same asset class. If none is known, recommend holding cash / a broad different-index fund for 31 days and say so.
 8. **Order of output lots**: largest absolute loss first → tie: short-term before long-term → tie: ticker A–Z.
 

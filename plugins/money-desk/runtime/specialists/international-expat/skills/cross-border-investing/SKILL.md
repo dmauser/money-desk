@@ -12,7 +12,7 @@ description: Map the cross-border investing landscape for US persons abroad and 
 
 ## Inputs needed
 
-- **us_person_status** (required) — US citizen / green-card holder / non-US person currently in US / former US person.
+- **us_person_status** (required) — US citizen / green-card holder / non-citizen who is a US tax resident (substantial-presence test, e.g. H-1B, L-1) / nonresident alien (e.g. F-1 or J-1 exempt individual, or living outside the US) / former US person.
 - **country_of_residence** (required) — current country of tax residence.
 - **investment_accounts** (required) — list of brokerage / retirement / pension accounts with country and rough balance.
 - **fund_holdings** — fund / ETF tickers held in non-US accounts (drives the PFIC analysis).
@@ -81,7 +81,7 @@ Educational. Cross-border investment positions can create significant penalty ex
 
 Names match this skill's Inputs needed.
 
-- `us_person_status` — `citizen` | `green_card` | `non_us_person_in_us` | `former_us_person` (required)
+- `us_person_status` — `citizen` | `green_card` | `us_tax_resident_alien` | `nonresident_alien` | `former_us_person` (required). `us_tax_resident_alien` = a non-citizen without a green card who meets the substantial-presence test (IRS Pub 519) — a US person for tax purposes; `nonresident_alien` = a non-US person who does not meet it
 - `country_of_residence` — string (required)
 - `investment_accounts` — list of `{ name, country, custodian, account_type (brokerage | isa | sipp | rrsp | tfsa | superannuation | eu_pension | other_pension | us_ira | us_401k | other), balance_usd }` (required)
 - `fund_holdings` — list of `{ account, ticker_or_isin, domicile (us | non_us), type (fund | etf | stock | bond | cash), value_usd }`
@@ -105,7 +105,7 @@ Names match this skill's Inputs needed.
 
 ### Calculation method
 
-1. **Scope.** If `us_person_status = non_us_person_in_us`, only the W-8BEN / treaty-withholding note and US-broker items apply; PFIC and foreign-plan rules do not.
+1. **Scope.** `citizen`, `green_card` and `us_tax_resident_alien` are US persons: every step below applies in full (PFIC / Form 8621, foreign-plan treatment, and FBAR / Form 8938 on home-country accounts), and W-8BEN does not apply to them. If `us_person_status = nonresident_alien`, only the W-8BEN / treaty-withholding note and US-broker items apply; PFIC and foreign-plan rules do not. If `us_person_status = former_us_person`, stop after the inventory: route to a cross-border tax professional (covered-expatriate rules under IRC §877A and post-expatriation treatment are out of scope for this skill).
 2. **Inventory** every account; sort by country A–Z, then balance descending.
 3. **Holding classification:** `PFIC` = `domicile = non_us` and `type ∈ {fund, etf}`; `OK` otherwise. `pfic_value = Σ value_usd of PFIC holdings` per account and in total.
 4. **Account treatment** by `account_type`, fixed mapping: `sipp` → treaty pension (keep); `rrsp` → treaty-deferred (keep); `isa` → US-taxable account; `tfsa` → US-taxable + possible foreign-trust forms (3520 / 3520-A); `superannuation` → position required with cross-border CPA (no default); `eu_pension` / `other_pension` → treaty-article lookup; `brokerage` → taxable; `us_ira` / `us_401k` → US-qualified (check custodian residency policy).
@@ -118,12 +118,13 @@ Per account; evaluate top to bottom; the first match wins.
 
 | # | Condition | Action |
 |---|---|---|
-| 1 | `account_type = superannuation` or TFSA, or a pension with no treaty article found | **Restructure — CPA position first** (no default treatment) |
-| 2 | `pfic_value > 0` and `local_law_blocks_us_funds = false` | **Liquidate PFIC holdings → replace with US-domiciled funds** after the CPA computes the tax cost; file Form 8621 for the year held |
-| 3 | `pfic_value > 0` and `local_law_blocks_us_funds = true` | **Keep with Form 8621 compliance**, or switch to individual stocks |
-| 4 | US custodian `at_risk` | **Move** to an expat-serving broker before the move / restriction date |
-| 5 | US custodian status `unknown` and resident abroad or moving within 24 months | **Confirm broker policy** in writing |
-| 6 | Otherwise | **Keep** |
+| 1 | `us_person_status = former_us_person` | **Out of scope — route to a cross-border tax professional** (covered-expatriate rules are not modelled); no keep / liquidate action from this skill |
+| 2 | `account_type = superannuation` or TFSA, or a pension with no treaty article found | **Restructure — CPA position first** (no default treatment) |
+| 3 | `pfic_value > 0` and `local_law_blocks_us_funds = false` | **Liquidate PFIC holdings → replace with US-domiciled funds** after the CPA computes the tax cost; file Form 8621 for the year held |
+| 4 | `pfic_value > 0` and `local_law_blocks_us_funds = true` | **Keep with Form 8621 compliance**, or switch to individual stocks |
+| 5 | US custodian `at_risk` | **Move** to an expat-serving broker before the move / restriction date |
+| 6 | US custodian status `unknown` and resident abroad or moving within 24 months | **Confirm broker policy** in writing |
+| 7 | Otherwise | **Keep** |
 
 ### Output template
 

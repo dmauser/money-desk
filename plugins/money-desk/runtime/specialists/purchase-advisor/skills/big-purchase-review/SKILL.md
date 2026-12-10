@@ -72,6 +72,8 @@ description: General-purpose decision framework for any major purchase ($1,000+ 
 - `alternatives` — list of `{ name, price_usd, meets_need (bool), notes }` (new / used / refurbished / other tier)
 - `expected_discount_pct`, `discount_window_days` — numbers (optional; known sale window)
 - `uses_per_month` — number (optional)
+- `expected_years_of_use` — number (optional; for cost per use)
+- `annual_recurring_costs_usd` — number (optional; consumables, subscriptions, insurance, maintenance — for the TCO hand-off test)
 
 ### Assumptions
 
@@ -91,10 +93,10 @@ description: General-purpose decision framework for any major purchase ($1,000+ 
 1. **Post-purchase EF months** = `(ef_balance_usd − cash_paid_usd) ÷ monthly_essentials_usd`, 1 decimal.
 2. **Financed payment** (if financing): standard amortization `P = L × r ÷ (1 − (1+r)^−n)`, `r = apr_pct/100/12`, `L = price_usd − cash_paid_usd`. For a 0% promo: `promo_payment = L ÷ promo_months` (payment needed to clear it inside the promo).
 3. **Payment fit:** payment (or `promo_payment`) ≤ `monthly_discretionary_surplus_usd`.
-4. **Cost per use** = `price_usd ÷ (uses_per_month × 12 × expected years of use)` when both are known; else "Not applicable".
+4. **Cost per use** = `price_usd ÷ (uses_per_month × 12 × expected_years_of_use)` when both are known; else "Not applicable".
 5. **Options table:** every alternative with `price_usd`, `Δ vs item`, `meets_need`. `cheapest_meeting_need` = lowest-priced alternative with `meets_need` = true (tie: name A–Z).
 6. **Financing order** (first that applies): cash if post-purchase EF ≥ 3 months → 0% promo if `promo_payment` fits (deferred-interest promos only if `promo_payment` fits with ≥ 20% headroom) → standard credit if payment fits → none (financing does not fit).
-7. **TCO hand-off** if the item has recurring costs (consumables, subscriptions, insurance, maintenance) totalling ≥ 10% of `price_usd` per year.
+7. **TCO hand-off** if `annual_recurring_costs_usd` ≥ 10% of `price_usd` (not evaluated when it is not supplied).
 8. **Rounding:** whole dollars; months 1 decimal.
 
 ### Decision rules

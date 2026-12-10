@@ -60,8 +60,12 @@ description: Convert an allocation delta into a concrete, tax-aware list of trad
 - `cash_to_deploy` — list of `{ account_type, amount_usd }`
 - `monthly_contributions` — list of `{ account_type, amount_usd }` for the next 12 months
 - `federal_marginal_rate_pct`, `ltcg_rate_pct`, `state_marginal_rate_pct` — numbers
+- `filing_status` — `mfj` | `single` | `hoh` | `mfs`
+- `taxable_income_usd` — number (optional; before this plan's sales — for the 0% LTCG bracket test and for deriving rates)
+- `magi_usd` — number (optional; before this plan's sales — for NIIT)
 - `ytd_realized_gain_usd` — number (negative = net loss)
-- `recent_buys_30d` — list of `{ ticker, account_type, date }` (wash-sale check)
+- `recent_buys_30d` — list of `{ ticker, account_type, date }` in any of the user's accounts, IRAs included (wash-sale check)
+- `auto_reinvest_tickers` — list of tickers with dividend reinvestment or automatic purchases switched on (optional; wash-sale check)
 - `trade_date` — `YYYY-MM-DD`
 
 ### Assumptions
@@ -70,20 +74,22 @@ description: Convert an allocation delta into a concrete, tax-aware list of trad
 |---|---|---|
 | Positions, lots, targets | **Ask — no default** | — |
 | Prices | User export as-of date; else live quote via `md_sources` | `[UNSOURCED]` |
-| Federal ordinary brackets / LTCG rate | `md_facts` → `income_tax_brackets_mfj_2026.brackets` and `.ltcg_qualified_dividend_brackets_mfj` (MFJ only; else **Ask**) | `[IRS 2026 brackets]` |
-| NIIT | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `niit_threshold_single` | `[IRS 2026 brackets]` |
+| Federal ordinary brackets / LTCG rate | `md_facts` → `income_tax_brackets_mfj_2026.brackets` and `.ltcg_qualified_dividend_brackets_mfj` (other statuses: `.brackets_single` / `.brackets_hoh` / `.brackets_mfs` and `.ltcg_qualified_dividend_brackets_single` / `.ltcg_qualified_dividend_brackets_hoh` / `.ltcg_qualified_dividend_brackets_mfs`, chosen by `filing_status`); needs `taxable_income_usd`, else **Ask** for the rates | `[IRS 2026 brackets]` |
+| NIIT | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `niit_threshold_single` (`hoh` uses the single threshold; `mfs`: $125,000, statutory, IRC §1411(b)); applied only when `magi_usd` is given | `[IRS 2026 brackets]` |
 | State rate | **Ask — no default** | — |
 | Lot detail missing | Treat the position's whole basis as one lot with unknown holding period = short-term (conservative) | `[ASSUMPTION]` |
 | Contributions | 0 | `[ASSUMPTION]` |
 
 ### Calculation method
 
+> **Calculator:** `md_calc` → `federal_income_tax` for ordinary tax, marginal rate and bracket headroom. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
+
 1. **Targets in $:** `total = Σ position value + Σ cash_to_deploy`; `target_usd = target_pct × total / 100`; `need_usd = target_usd − current_usd` (+ buy, − sell). Band = `min(5, 0.20 × target_pct)` pp.
 2. **Step 1 — cash.** For each account's cash, buy the most-underweight sleeve (largest `need_usd`) available in that account; repeat until the cash or the need is exhausted. Tie → the sleeve whose Asset Location preference matches the account, then sleeve name A–Z.
 3. **Step 2 — in-account shuffles** (tax-advantaged accounts only): sell the most-overweight sleeve and buy the most-underweight, inside the same account, until all sleeves are within band or no account holds both an overweight and an underweight sleeve.
-4. **Step 3 — contributions.** If remaining `|need_usd|` for every sleeve ≤ 12 months of `monthly_contributions`, redirect contributions to the underweight sleeves (pro-rata to need) and stop.
-5. **Step 4 — taxable sells**, only to bring each sleeve back to its band edge (not to exact target). Lot order: (a) lots at a loss, largest loss first; (b) long-term lots (> 1 year held at `trade_date`), lowest `gain / value` first; (c) short-term lots, lowest `gain / value` first. Skip any loss lot whose ticker appears in `recent_buys_30d` (wash sale) and flag it.
-6. **Tax per lot:** long-term gain × (ltcg + state)/100; short-term gain × (federal + state)/100; losses shown as negative. Add NIIT 3.8% only if the user's MAGI is stated and exceeds the `md_facts` threshold.
+4. **Step 3 — contributions.** If the sum of the remaining positive `need_usd` across all sleeves ≤ 12 months of `monthly_contributions` (total), redirect contributions to the underweight sleeves (pro-rata to need) and stop.
+5. **Step 4 — taxable sells**, only to bring each sleeve back to its band edge (not to exact target). Lot order: (a) lots at a loss, largest loss first; (b) long-term lots (> 1 year held at `trade_date`), lowest `gain / value` first; (c) short-term lots, lowest `gain / value` first. Wash sale (IRC §1091; Rev. Rul. 2008-5 for IRAs): the window is 30 days before **and** after the sale, across all the user's accounts, and covers substantially identical funds (e.g. another share class or another fund tracking the same index), not only the same ticker. Skip and flag any loss lot whose ticker (or a substantially identical fund) appears in `recent_buys_30d`, is bought by this plan's own steps 1–3 in any account, or is in `auto_reinvest_tickers`; for every loss lot that is sold, add the instruction "no purchase of this or a substantially identical fund in any account for 30 days — pause dividend reinvestment".
+6. **Tax per lot:** long-term gain × (ltcg + state)/100; short-term gain × (federal + state)/100; losses shown as negative. Add NIIT 3.8% on `min(net gain, magi_usd + net gain − threshold)` only if `magi_usd` is given and the result is positive. A lot "falls in the 0% LTCG bracket" when `taxable_income_usd` + cumulative long-term gain through that lot ≤ the 0% bracket top for `filing_status` (not evaluated without `taxable_income_usd`). **Netting:** `net_realized = ytd_realized_gain_usd + Σ this plan's gains and losses`; the plan's estimated tax is the tax on the increase in net gain (losses first offset gains; a net loss offsets up to $3,000 of ordinary income per year — $1,500 `mfs` — and the rest carries forward, IRC §1211(b)).
 7. **Share rounding:** sells — round shares up to the next whole share (ETFs/stocks) or to the cent (mutual funds); buys — round down to whole shares; leftover cash stays in the account's settlement fund.
 8. **Sequence:** all sells, then buys in the same account after settlement (T+1 for ETFs/stocks; mutual funds per fund rules); contribution-rate changes listed separately. Order type: limit at the bid-ask midpoint for ETFs and stocks; mutual funds trade at end-of-day NAV.
 9. Rounding: cents internally; whole dollars in the report.

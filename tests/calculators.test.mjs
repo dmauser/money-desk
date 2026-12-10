@@ -235,7 +235,12 @@ test("social_security: statutory factors, breakevens, spousal and survivor amoun
     assert.equal(r.spousal.spousal_excess_at_fra_usd, 400);
     assert.equal(r.spousal.spousal_excess_at_62_usd, 260, "35% spousal reduction at 62 with FRA 67");
     assert.deepEqual(r.survivor.map((x) => x.survivor_monthly_usd), [1650, 2000, 2480], "82.5% PIA floor when the higher earner claims early");
-    assert.equal(r.recommendation.rule, 2);
+    assert.equal(r.recommendation.rule, 3);
+
+    // Widowed is decided before the higher-earner rule, even with the higher PIA.
+    const widow = await calc("social_security", { pia_estimate: 2000, fra: "67", longevity_outlook: "Average", marital_status: "Widowed", spouse_pia: 1500 });
+    assert.equal(widow.recommendation.rule, 2);
+    assert.equal(widow.recommendation.claim_age, null);
 
     // FRA 66y 10m: 58 months early → 36 × 5/9 + 22 × 5/12 = 29.17% reduction.
     const odd = await calc("social_security", { pia_estimate: 1000, fra: "66 + 10 mo", longevity_outlook: "Below average" });
@@ -261,7 +266,8 @@ test("fire_number: layers, flavors, coast and status", async () => {
     assert.equal(four.pre65_healthcare_layer_usd, pre);
     assert.equal(four.fire_number_usd, 1650000 + pre);
     assert.equal(four.gap_usd, four.fire_number_usd - 700000);
-    assert.equal(four.fat_usd, 5000000);
+    // Fat: $200k core floor × 25 plus the same healthcare layers as the headline number.
+    assert.equal(four.fat_usd, 5000000 + 150000 + pre);
     assert.equal(r.portfolio_today_usd, 700000);
 
     // Spend already includes healthcare → core excludes the pre-65 amount.
@@ -276,6 +282,13 @@ test("fire_number: layers, flavors, coast and status", async () => {
     assert.equal(flat.status.rule, 3);
     assert.equal((await calc("fire_number", { ...flat && { current_age: 30, target_fi_age: 65, planning_to_age: 95, target_annual_spend: 40000, spend_includes_healthcare: false, annual_healthcare_pre65: 0, annual_healthcare_post65: 0, expected_real_return_pct: 0, cash_balance: 1000000 } })).status.rule, 1);
     assert.equal((await mdCalc.handler({ calculator: "fire_number", params: { ...base, spend_includes_healthcare: undefined } })).resultType, "failure");
+
+    // No annual savings → pace is unknown, not "behind".
+    const slow = { current_age: 30, target_fi_age: 65, planning_to_age: 95, target_annual_spend: 40000, spend_includes_healthcare: false, annual_healthcare_pre65: 0, annual_healthcare_post65: 0, expected_real_return_pct: 0, cash_balance: 100000 };
+    const unknown = await calc("fire_number", slow);
+    assert.equal(unknown.status.rule, 4);
+    assert.match(unknown.status.status, /Pace not computed/);
+    assert.equal((await calc("fire_number", { ...slow, annual_savings_usd: 10000 })).status.rule, 5, "savings too low to close the gap by the FI age → behind pace");
 });
 
 test("swr_stress_test: fixed paths, cross-check and decision rules", async () => {

@@ -18,7 +18,7 @@ description: Optimize credit card mix for the user's spend profile — categoriz
 ## Workflow
 
 1. **Pay-balance analysis first.** If any card carries a balance, rewards math is moot — net APR cost beats rewards every time. Route to Payoff Plan if applicable.
-2. **Compute effective rewards.** For each card: annual rewards earned given the user's spend, minus annual fee, minus any "use it or lose it" credits (Amex / Chase credits) the user actually uses.
+2. **Compute effective rewards.** For each card: annual rewards earned given the user's spend, plus any "use it or lose it" credits (Amex / Chase credits) the user actually uses, minus annual fee.
 3. **Category map.** For each spend category, which card is best:
    - Groceries / dining / gas / travel / streaming / general spend.
    - Watch for category caps (5% on $1,500/quarter etc.).
@@ -56,7 +56,9 @@ description: Optimize credit card mix for the user's spend profile — categoriz
 
 - `cards` — list of `{ name, issuer, annual_fee_usd, apr_pct, balance_usd, limit_usd, pays_in_full (bool), opened_date, statement_cut_day, due_day, earn_rates (map category → rate_pct or points per $), base_rate, caps (list of { category, cap_usd, period: month | quarter | year }), point_value_cents, credits_used_usd_per_year, no_fee_downgrade_available (bool) }`
 - `annual_spend_usd` — map category → $/year (from Cashflow Review); categories: groceries, dining, gas, travel, streaming, other
-- `goal` — `maximize_rewards` | `minimize_fees` | `minimize_interest` | `build_history`
+- `goal` — `maximize_rewards` | `minimize_fees` | `minimize_interest` | `build_history` (sets the report's emphasis; the rules below are the same for every goal)
+- `min_payment_usd` — per card with a carried balance, the statement minimum (inside each `cards` entry; needed for the balance-transfer schedule)
+- `candidate_card` — `{ name, annual_fee_usd, welcome_bonus_usd, min_spend_usd, min_spend_window_months, earn_rates, base_rate, point_value_cents }` (optional; the new card evaluated by table C — without it, "No new card")
 - `balance_transfer_offer` — `{ fee_pct, promo_apr_pct, promo_months, new_card_name }` (optional)
 - `monthly_payment_toward_cards_usd` — number (only if any balance is carried)
 - `planned_credit_application_within_6_months` — bool (mortgage / auto)
@@ -72,6 +74,8 @@ description: Optimize credit card mix for the user's spend profile — categoriz
 | Issuer application rules (e.g. 5/24, once-per-lifetime bonuses) | Not in `md_facts` — look up via `md_sources`, else tag | `[UNSOURCED]` |
 
 ### Calculation method
+
+> **Calculator:** run the step-6 payoff schedules with `md_calc` → `debt_payoff` — once for the existing card(s) and once for the transfer (`debts` = `[{ name, balance_usd, apr_pct, min_payment_usd, promo_apr_pct, promo_end_yyyy_mm }]`, `monthly_budget_usd` = `monthly_payment_toward_cards_usd`, `start_yyyy_mm`). Use its numbers verbatim, tagged `[CALCULATED]`; work the loop by hand only if `md_calc` is unavailable.
 
 1. **Balance check:** carried balance = any card with `balance_usd` > 0 and `pays_in_full` = false. Annual interest cost = Σ `balance × apr_pct/100`.
 2. **Category assignment** (current usage = the card the user names per category; optimized usage = this step): for each category, rank cards by effective rate (`rate_pct`, or points × `point_value_cents`); assign spend to the top card up to its cap (annualized: monthly cap × 12, quarterly × 4), overflow to the next card. Tie: no-fee card first, then name A–Z.
@@ -102,7 +106,7 @@ description: Optimize credit card mix for the user's spend profile — categoriz
 | B3 | Net value < 0 and (oldest open card, or closing pushes aggregate utilization ≥ 30%, or `planned_credit_application_within_6_months`) | Keep for now — ask for a retention offer; revisit after the application / once utilization allows |
 | B4 | Otherwise | Close |
 
-**C. New card** — recommend only if A4 applied, `planned_credit_application_within_6_months` = false, the welcome bonus's minimum spend fits the user's existing spend in the window, and first-year (bonus + rewards − fee) beats the best existing card on that spend by ≥ $200; otherwise "No new card".
+**C. New card** — recommend only if `candidate_card` is supplied, A4 applied, `planned_credit_application_within_6_months` = false, the welcome bonus's minimum spend fits the user's existing spend in the window, and first-year (bonus + rewards − fee) beats the best existing card on that spend by ≥ $200; otherwise "No new card".
 
 ### Output template
 

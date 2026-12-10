@@ -75,7 +75,7 @@ description: Scan statements for recurring subscriptions, group by service, flag
    - Annual: require 2 charges in the band, or 1 charge on a service in `known_services`; a single unlisted annual-sized charge is listed as "Possible annual — confirm".
 3. **Monthly cost:** weekly = median × 52 ÷ 12; monthly = median; quarterly = median ÷ 3; annual = median ÷ 12. **Annual cost** = monthly cost × 12. Compute in cents; report whole dollars.
 4. **Per service record:** first seen, last seen, charge count, total paid in window, cadence, account.
-5. **Flags** (all that apply): Unknown (not in `known_services`); Overlap (two or more services in the same group: music streaming, video streaming, cloud storage, news/magazines, fitness apps, VPN, password managers); Trial-converted (first charge preceded within 35 days by a $0–$1.99 charge from the same merchant); Annual surprise (annual cadence).
+5. **Flags** (all that apply): Unknown (not in `known_services` — only when `known_services` was supplied; if it was not, no service is flagged Unknown); Overlap (two or more services in the same group: music streaming, video streaming, cloud storage, news/magazines, fitness apps, VPN, password managers); Trial-converted (first charge preceded within 35 days by a $0–$1.99 charge from the same merchant); Annual surprise (annual cadence).
 6. **Totals:** Σ monthly cost, Σ annual cost, `pct_of_net_income = Σ monthly ÷ net_income_monthly_usd × 100` (1 decimal); top 10 by annual cost (tie: name A–Z).
 7. **Action per service** = first matching Decision rule. Projected annual saving = Σ annual cost of "Cancel" services.
 
@@ -86,8 +86,8 @@ Evaluated per service, top to bottom; the first match is that service's action.
 | # | Condition | Action |
 |---|---|---|
 | 1 | Service has a `commitments` entry with `prepaid_through_yyyy_mm` in the future | Keep until term end — set a cancel-or-renew reminder 7 days before renewal |
-| 2 | Flag = Unknown, or "Possible annual — confirm" | Confirm — no action until the user identifies it |
-| 3 | Service is in `services_not_used` | Cancel |
+| 2 | Service is in `services_not_used` | Cancel |
+| 3 | Flag = Unknown, or "Possible annual — confirm" | Confirm — no action until the user identifies it |
 | 4 | Flag = Overlap and the service is not the one in `keep_in_overlap_group` (if none given: not the cheapest in the group) | Cancel (overlap) |
 | 5 | Service is internet, mobile phone, cable/satellite TV, satellite radio, or gym **and** annual cost ≥ $120 | Negotiate (call retention before cancelling) |
 | 6 | Otherwise | Keep |

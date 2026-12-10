@@ -29,8 +29,10 @@ description: Runbook for a job change — old-401(k) decision, new-employer bene
 
 4. **Enroll in new benefits.**
    - Health, dental, vision, life, disability — election windows usually 30 days but verify.
-   - **HSA**: if HDHP, max it (`md_facts` → `irs_contribution_limits.hsa_self_only` / `hsa_family`, minus employer contribution).
-   - **FSA / DCFSA**: pro-rate to remaining months.
+   - **HSA**: if covered by an HDHP (or from 2026 a Marketplace bronze or catastrophic plan), fill the room left this year: `md_facts` → `irs_contribution_limits.hsa_self_only` / `hsa_family`, minus the new employer's contribution, minus everything already contributed this year at the old job (yours + old employer's). The limit is one per person per year, pro-rated by months of HSA-eligible coverage unless the last-month rule applies.
+   - **Health FSA**: the limit is per employer, so a new election up to the plan maximum is allowed regardless of the old job's FSA — size it to expected expenses in the rest of the plan year (use-it-or-lose-it).
+   - **DCFSA**: one limit per household per calendar year across both employers — elect no more than the limit minus what was already set aside at the old job.
+   - **401(k) deferrals**: the employee limit is also one per person per year across both plans; the new payroll does not know what you deferred at the old job, so set the new % from the room left.
    - **Disability Insurance Review** — `md_lp_skill_disability_insurance_review`. Group LTD will change; gap may have grown.
    - **Beneficiary Audit** — `md_el_skill_beneficiary_audit` for new 401(k) and group life immediately.
 5. **401(k) election** — at least up to match. Roth vs Traditional split based on `md_rp_skill_contribution_optimizer`.
@@ -92,7 +94,10 @@ description: Runbook for a job change — old-401(k) decision, new-employer bene
 
 - `separation_date`, `start_date` — `YYYY-MM-DD`
 - `age_at_separation` — integer
-- `old_comp`, `new_comp` — each `{ base_usd, bonus_target_usd, sign_on_usd, rsu_grant_usd, rsu_vest_years, options_count, option_strike_usd, share_fmv_usd, espp_contrib_usd, espp_discount_pct, match_pct_of_pay, match_cap_pct, hsa_employer_usd, health_premium_annual_usd }`
+- `old_comp`, `new_comp` — each `{ base_usd, bonus_target_usd, sign_on_usd, rsu_grant_usd, rsu_vest_years, options_count, option_strike_usd, share_fmv_usd, espp_contrib_usd, espp_discount_pct, match_rate_pct, match_cap_pct, option_vest_years, hsa_employer_usd, health_premium_annual_usd }` — `match_rate_pct` = employer match per dollar contributed (50 = 50%), `match_cap_pct` = share of pay the match applies to (6 = first 6%)
+- `ytd_401k_deferrals_usd` — number, employee 401(k)/403(b) deferrals already made this calendar year at the old job (0 if none)
+- `ytd_hsa_contributions_usd` — number, HSA contributions already made this calendar year, employee + old employer (0 if none)
+- `ytd_dcfsa_usd` — number, dependent-care FSA already set aside this calendar year at the old job (0 if none)
 - `old_401k_balance_usd` — number; `old_401k_has_roth` — boolean
 - `old_plan_fee_pct`, `new_plan_fee_pct` — numbers (all-in plan + fund expense)
 - `new_plan_accepts_rollins` — boolean
@@ -117,14 +122,15 @@ description: Runbook for a job change — old-401(k) decision, new-employer bene
 
 ### Calculation method
 
-1. **Annual total comp** (old and new, same formula): `base + bonus_target + rsu_grant_usd / rsu_vest_years + options_count / rsu_vest_years × max(0, share_fmv − option_strike) + espp_contrib_usd × espp_discount_pct / (100 − espp_discount_pct) + min(match_pct_of_pay, match_cap_pct)/100 × base + hsa_employer_usd − health_premium_annual_usd`. Options are valued at **intrinsic value** only (no Black-Scholes). Sign-on is shown on a separate "Year-1 only" line, never in the annual total.
+1. **Annual total comp** (old and new, same formula): `base + bonus_target + rsu_grant_usd / rsu_vest_years + options_count / option_vest_years × max(0, share_fmv − option_strike) + espp_contrib_usd × espp_discount_pct / (100 − espp_discount_pct) + match_rate_pct / 100 × match_cap_pct / 100 × base + hsa_employer_usd − health_premium_annual_usd`. The match term is the full match (assumes the employee contributes at least `match_cap_pct`). Options are valued at **intrinsic value** only (no Black-Scholes). Sign-on is shown on a separate "Year-1 only" line, never in the annual total.
 2. `delta_usd = new_total − old_total`; `delta_pct = delta_usd / old_total × 100`.
 3. **Deadlines** from dates: benefits election close = `start_date + benefits_election_window_days`; indirect-rollover redeposit = distribution date + 60 days; option exercise window = `separation_date` + plan post-termination period (**Ask**; grant agreement).
 4. **Concentration** = `employer_stock_value_usd / net_worth_usd × 100`.
 5. **Emergency fund months** = `emergency_fund_usd / essential_monthly_expenses_usd`; target set by Emergency Fund Assessment (Net Worth & Goals) — run it, don't override it.
 6. **Sub-skill order** (fixed): Policy Comparison (health plans) → Disability Insurance Review → Beneficiary Audit → Contribution Optimizer → [old-401(k) decision] → Withholding Check → Cashflow Review → Emergency Fund Assessment.
 7. **Bonus withholding gap** = `sign_on_usd × (marginal_rate_pct − supplemental_rate_pct) / 100` when marginal > supplemental; else 0.
-8. Rounding: compute in cents; report whole dollars; percentages to one decimal.
+8. **Contribution room left this year** (limits from `md_facts` → `irs_contribution_limits`): 401(k) = `401k_employee_deferral` (+ the catch-up key for the user's age) − `ytd_401k_deferrals_usd`; HSA (only with HSA-eligible coverage at the new job; tier per the plan elected — **Ask**) = `hsa_self_only` or `hsa_family` (+ `hsa_catchup_age_55_plus` if 55+) − `ytd_hsa_contributions_usd` − new `hsa_employer_usd`; DCFSA = `fsa_dependent_care_married_or_single` − `ytd_dcfsa_usd`. Floor each at 0. Health FSA: full plan limit (`fsa_healthcare`) at the new employer — not reduced by the old job.
+9. Rounding: compute in cents; report whole dollars; percentages to one decimal.
 
 ### Decision rules
 
@@ -141,7 +147,7 @@ Evaluate top to bottom; first match wins.
 
 Cash-out is never a recommendation from this table. Roth 401(k) dollars follow the same row into the Roth side (Roth IRA or new Roth 401(k)).
 
-| # | Other flags | Action |
+| # | Other flags (evaluate every row — more than one can fire; row 3 only if none does) | Action |
 |---|---|---|
 | 1 | Concentration > 10% | Flag concentration risk; route to Investing Advisor |
 | 2 | `old_state` ≠ `new_state` | Withholding Check with both states before day 7 |
@@ -179,6 +185,11 @@ Cash-out is never a recommendation from this table. Roth 401(k) dollars follow t
 
 ## Benefits-election decisions
 {plan choice, contribution rates, beneficiaries}
+| Account | Annual limit | Already contributed this year | Room left |
+|---|---|---|---|
+| 401(k) deferral | | | |
+| HSA | | | |
+| DCFSA | | | |
 
 ## Equity calendar (next 12 months)
 | Date | Grant | Event (vest / exercise deadline) | Shares | Est. value |

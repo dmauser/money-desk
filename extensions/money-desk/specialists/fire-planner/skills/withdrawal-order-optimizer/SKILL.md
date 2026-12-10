@@ -20,7 +20,7 @@ description: Sequence the drawdown of taxable / Traditional / Roth / HSA buckets
 - **ACA-MAGI ceiling** from **Pre-65 Healthcare Plan**.
 - **Filing status** post-FIRE (single / MFJ / etc.).
 - **State** — determines additional state-tax interaction with conversions / realizations.
-- **Roth contributions accessible** (always penalty-free) vs Roth earnings (5y + 59.5).
+- **Roth contributions accessible** (Roth IRA contributions are always penalty-free; Roth 401(k) money comes out pro-rata contributions and earnings until rolled to a Roth IRA) vs Roth earnings (5y + 59.5).
 
 ## The mental model
 
@@ -84,7 +84,7 @@ Names match the `md_fi_skill_withdrawal_order_optimizer` intake schema; extra ke
 
 - `current_age`, `fire_age`, `planning_to_age` — integers
 - `target_spend_post_tax` — number, $ per year, today's dollars
-- `taxable_balance`, `taxable_cost_basis`, `trad_balance`, `roth_contributions`, `roth_earnings`, `hsa_balance`, `cash_balance` — numbers, $
+- `taxable_balance`, `taxable_cost_basis`, `trad_balance`, `roth_contributions`, `roth_earnings`, `hsa_balance`, `cash_balance` — numbers, $ (`roth_contributions` = Roth IRA contribution basis; Roth 401(k) contributions count only once rolled to a Roth IRA)
 - `aca_magi_ceiling` — number, $ per year (0 = not using ACA)
 - `irmaa_ceiling` — number, $ per year (0 = use the md_facts tier-1 ceiling)
 - `spouse_income_post_fire`, `other_income_post_fire` — numbers, $ per year

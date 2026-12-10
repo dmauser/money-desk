@@ -61,7 +61,7 @@ description: The four legal mechanisms to access retirement money before 59½ wi
 3. **Pick the primary bridge mechanism** with the Decision rules (coverage years vs bridge years); in words:
    - Big taxable balance → **brokerage bridge** (potentially + Roth ladder for tax efficiency).
    - Mostly Traditional, no taxable → **SEPP/72(t)** likely required (or 5 years of cash before ladder activates).
-   - Mostly Roth → already great (Roth contributions accessible anytime).
+   - Mostly Roth → already great (Roth **IRA** contributions accessible anytime; a Roth 401(k) pays out contributions and earnings pro-rata, so roll it to a Roth IRA first).
    - HDHP eligible → ALWAYS stack HSA on top of whatever else.
 4. **Layer the secondary mechanism.** Most plans combine 2 or more: e.g., brokerage bridge years 1–5 → Roth ladder years 6+ → SS at 67/70.
 5. **Surface the ACA-MAGI tension.** Pre-65 healthcare via ACA depends on MAGI staying below cliffs (or in the enhanced-subsidy range). Conversions / LTCG realizations raise MAGI. Often the binding constraint on conversion size.
@@ -85,7 +85,7 @@ The canonical report skeleton is the `### Output template` under **Determinism r
 - **Treas. Reg. §1.408A-6 Q&A-5** — conversion principal withdrawal rules.
 - **IRC §72(t)(2)(A)(iv)** — SEPP exception.
 - **Notice 2022-6** — current SEPP life-expectancy tables + 5% floor rate.
-- **IRC §72(t)(10)** — Rule of 55 for 401(k).
+- **IRC §72(t)(2)(A)(v)** — Rule of 55 for 401(k) (separation from service in or after the year the employee turns 55).
 - **IRC §223** — HSA.
 - 2026 LTCG brackets / IRMAA / ACA FPL → `md_facts` (cite [IRS 2026 limits], [HHS FPL 2026], [CMS Medicare 2026]).
 
@@ -107,7 +107,7 @@ Names match the `md_fi_skill_bridge_account_strategy` intake schema; extra keys 
 - `annual_spend_early_retirement` — number, $ per year, today's dollars
 - `taxable_balance`, `taxable_cost_basis` — numbers, $
 - `trad_balance` — number, $ (401(k) + IRA)
-- `roth_contributions_accessible`, `roth_earnings` — numbers, $
+- `roth_contributions_accessible`, `roth_earnings` — numbers, $ (`roth_contributions_accessible` = Roth IRA contribution basis; count Roth 401(k) contributions only once rolled to a Roth IRA — a Roth 401(k) distribution before 59½ is pro-rata contributions and earnings)
 - `hsa_balance`, `cash_balance` — numbers, $
 - `spouse_income_post_fire`, `other_income_post_fire` — numbers, $ per year
 - `filing_status` — `Single` | `Married Filing Jointly` | `Married Filing Separately` | `Head of Household`
@@ -133,7 +133,7 @@ Names match the `md_fi_skill_bridge_account_strategy` intake schema; extra keys 
 
 ### Calculation method
 
-> **Calculators:** `md_calc` → `loan_amortization` for every fixed-rate loan payment, balance and payoff time; `md_calc` → `federal_income_tax` for ordinary tax, marginal rate and bracket headroom. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
+> **Calculator:** `md_calc` → `federal_income_tax` for ordinary tax, marginal rate and bracket headroom. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic. The SEPP payment (step 8) uses **annual** compounding and a fractional life expectancy — compute it from the step-8 formula, not with the monthly `loan_amortization` calculator.
 
 Real (today's) dollars throughout.
 
@@ -144,7 +144,7 @@ Real (today's) dollars throughout.
 5. **Coverage:** `coverage_years = access / need` (∞ if `need = 0`).
 6. **Conversion ceiling per year:** if `aca_magi_ceiling > 0`, `conv_cap = aca_magi_ceiling − spouse_income_post_fire − other_income_post_fire − planned realized gains`; else `conv_cap = standard deduction + top of the 12% bracket − ordinary income` (md_facts). Floor 0.
 7. **Roth ladder:** rung size = `min(need, conv_cap, remaining trad balance)` converted every year from FIRE year 1; rung converted in year `y` becomes spendable in year `y + 5` (5-tax-year rule). Ladder covers year `t ≥ 6` if rung `t − 5` ≥ `need`.
-8. **SEPP (amortization method):** `payment = trad_balance × i / (1 − (1 + i)^−n)` with `i = 0.05`, `n` = single life expectancy at the age in the first distribution year (sourced). Required duration = later of 5 years or age 59½.
+8. **SEPP (amortization method):** `factor = i / (1 − (1 + i)^−n)` with `i = 0.05`, `n` = single life expectancy at the age in the first distribution year (sourced). Maximum payment = `trad_balance × factor`. **Sizing to the gap:** `sepp_gap = max(0, need − access / bridge_years)` per year; `sepp_balance_needed = sepp_gap / factor`, capped at `trad_balance` — split that amount into its own IRA before the first payment and run the SEPP on that IRA only (`payment = sepp_balance_needed × factor`). If `sepp_balance_needed > trad_balance`, the SEPP cannot cover the gap — say so. Required duration = later of 5 years or age 59½.
 9. **Year sketch:** years 1–5 funded from `access` (cash → taxable → Roth contributions → HSA receipts); years 6 … bridge end from ladder rungs, topped up from remaining `access`; SEPP only if Decision rules select it.
 10. Rounding: cents internally; whole dollars; years to one decimal.
 

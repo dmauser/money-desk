@@ -95,8 +95,8 @@ Markdown report `./money-desk/investing-advisor/cash-yield-check-<YYYYMMDD>.md`:
   - **Fed tax** — always "Ordinary income, Form 1099-INT (deposits) or 1099-DIV (MMFs) or 1099-INT box 3 (Treasuries)". For deposits and most prime MMFs: 100% federally taxable. For Treasury MMFs / T-bill ETFs / direct T-bills: 100% federally taxable.
   - **State tax** — the column that often flips the decision:
     - HYSA / MMA / CD / reward checking → **fully state-taxable** (ordinary income).
-    - Prime / corporate MMFs (SPAXX, SWVXX, SPRXX) → **mostly state-taxable**; a partial state exemption may apply for the portion in US-government obligations (issuer publishes a year-end "% from US government" breakdown that varies annually — use the current published figure).
-    - Treasury MMFs (VUSXX, FDLXX, SNSXX), T-bill ETFs (SGOV, BIL), and direct T-bills → **state-tax-free** (interest from direct US Treasury obligations is exempt from state and local tax — IRC §103). Note: CA, NY, CT require ≥50% USGO holdings in a fund for the state exemption to pass through; check the fund's USGO % each year.
+    - Prime MMFs (SWVXX, SPRXX) and government MMFs that also hold agency debt and repo (SPAXX, VMFXX) → **state-taxable except the US-government-obligation share**; a partial state exemption may apply for the portion in US-government obligations (issuer publishes a year-end "% from US government" breakdown that varies annually — use the current published figure).
+    - Treasury MMFs (VUSXX, FDLXX, SNSXX), T-bill ETFs (SGOV, BIL), and direct T-bills → **state-tax-free** (interest from direct US Treasury obligations is exempt from state and local tax — 31 U.S.C. §3124). Note: CA, NY, CT require ≥50% USGO holdings in a fund for the state exemption to pass through; check the fund's USGO % each year.
     - Municipal money-market funds (if surfaced) → federally tax-free; state-tax-free only if single-state and matches the user's state of residence. Out of scope for most users; flag only if the user is in a high state-tax bracket with a large taxable cash bucket.
   - Insurance — FDIC / NCUA / SIPC (with coverage limits)
   - Min to earn APY
@@ -108,7 +108,7 @@ Markdown report `./money-desk/investing-advisor/cash-yield-check-<YYYYMMDD>.md`:
 - **After-tax yield comparison** — for each shortlisted option, compute the **after-tax APY** explicitly:
   - Deposits: `APY × (1 − fed_marginal − state_marginal)`
   - Treasury MMF / T-bill ETF / direct T-bill: `(yield − net_expense_ratio) × (1 − fed_marginal)` (no state-tax subtraction)
-  - Prime MMF with partial USGO%: `(yield − net_expense_ratio) × (1 − fed_marginal − state_marginal × (1 − usgo_pct))`
+  - Prime / government MMF with partial USGO%: `(yield − net_expense_ratio) × (1 − fed_marginal − state_marginal × (1 − usgo_pct))`
   - Cite `[USER-PROVIDED]` for both fed and state marginal rates, or `[IRS 2026 brackets]` for a federal rate derived from income via `md_facts`. Never an assumed rate.
   - Tabulate side-by-side so the user sees the **after-tax winner**, which is often DIFFERENT from the headline-APY winner in CA / NY / OR / HI / NJ / MN brackets.
 - **Annualized dollar pickup** — `amount × ΔAPY` pre-tax and after-tax, vs the user's current APY.
@@ -152,6 +152,7 @@ Markdown report `./money-desk/investing-advisor/cash-yield-check-<YYYYMMDD>.md`:
 - `current_apy_pct` — number, what the cash earns today
 - `federal_marginal_rate_pct` — number
 - `state_marginal_rate_pct` — number
+- `filing_status` — `mfj` | `single` | `hoh` | `mfs`; `taxable_income_usd` — number (both optional; only to derive the federal marginal rate when it is not given)
 
 ### Assumptions
 
@@ -160,7 +161,7 @@ Markdown report `./money-desk/investing-advisor/cash-yield-check-<YYYYMMDD>.md`:
 | Amount, horizon, access needs | **Ask — no default** | — |
 | Every APY / 7-day yield / expense ratio / USGO % | Live lookup per the Source policy (DepositAccounts.com via `web_search`, issuer pages, fund-issuer pages, TreasuryDirect); never from memory | `[UNSOURCED — verify on issuer page]` |
 | Current APY | **Ask — no default** | — |
-| Federal marginal rate | Derive from taxable income with `md_facts` → `income_tax_brackets_mfj_2026.brackets` (MFJ only); otherwise **Ask — no default** | `[IRS 2026 brackets]` |
+| Federal marginal rate | Derive from taxable income with `md_facts` → `income_tax_brackets_mfj_2026.brackets` (other statuses: `.brackets_single` / `.brackets_hoh` / `.brackets_mfs`, chosen by `filing_status`); without taxable income and filing status **Ask — no default** | `[IRS 2026 brackets]` |
 | State marginal rate | **Ask — no default** | — |
 | Insurance limit | FDIC / NCUA standard maximum deposit insurance amount — statutory (12 U.S.C. §1821(a)), not year-indexed | — |
 | `non_deposit_ok` | `false` (deposit accounts only) | `[ASSUMPTION]` |
@@ -169,8 +170,10 @@ If either marginal rate is not provided, after-tax columns are reported as "Not 
 
 ### Calculation method
 
+> **Calculator:** `md_calc` → `federal_income_tax` for ordinary tax, marginal rate and bracket headroom. Use the calculator's numbers verbatim, tagged `[CALCULATED]`, instead of mental arithmetic.
+
 1. **Eligible product types by horizon:** `horizon_months ≤ 3` → HYSA, MMA, (if `non_deposit_ok`) MMF and T-bill ETF; `4–12` → add CDs and T-bills with term ≤ `horizon_months`; `> 12` → add CD ladders and Treasuries with maturity ≤ `horizon_months`.
-2. **Filter** (drop the product if any is true): minimum to earn APY > `max_min_balance_usd` or > `amount_usd`; requires a hoop in `rejected_hoops`; membership not available to the user's `state`; access doesn't cover `access_needs`; transaction limits < `withdrawals_per_month`.
+2. **Filter** (drop the product if any is true): minimum to earn APY > `max_min_balance_usd` or > `amount_usd`; requires a hoop in `rejected_hoops`; membership not available to the user's `state`; access doesn't cover `access_needs`; transaction limits < `withdrawals_per_month`; institution type conflicts with `institution_preference` (`bank_only` drops credit unions, `credit_union_only` drops banks, `branch_required` drops online-only institutions; `any` / `online_ok` drop nothing).
 3. **Effective APY** per product, over `h = max(1, min(horizon_months, 12))` months:
    - Tiered: `blended = Σ(tier_amount × tier_apy) / amount_usd` using the user's amount.
    - Teaser: `effective = (min(promo_months, h) × promo_apy + max(0, h − promo_months) × post_promo_apy) / h`.
@@ -178,7 +181,7 @@ If either marginal rate is not provided, after-tax columns are reported as "Not 
 4. **After-tax yield** (`f` = federal, `s` = state, as decimals):
    - Deposits: `effective × (1 − f − s)`
    - Treasury MMF / T-bill ETF / direct T-bill: `effective × (1 − f)`
-   - Prime MMF: `effective × (1 − f − s × (1 − usgo_share))`
+   - Prime / government MMF: `effective × (1 − f − s × (1 − usgo_share))`
 5. **Rank** by after-tax yield (pre-tax if rates missing) descending → tie: lower minimum → tie: institution name A–Z. Shortlist = top 6 (fewer only if fewer pass the filter; if fewer than 3 pass, say so).
 6. **Dollar pickup** vs current: `amount_usd × (best − current) / 100`, pre-tax and after-tax (current APY taxed as a deposit). Compute in cents, report whole dollars; APYs to two decimals.
 7. **Insurance check.** If a deposit product's balance would exceed the per-depositor, per-institution, per-ownership-category limit, flag the excess and list the split needed.
@@ -192,7 +195,7 @@ The skill presents a ranked shortlist; it never picks an institution. Evaluate t
 |---|---|---|
 | 1 | No live rate source reachable | Stop — tell the user; no figures |
 | 2 | Fewer than 1 product passes the filter | Relax constraints list: show which filter removed the most products; ask the user which to relax |
-| 3 | After-tax $ pickup of the #1 ranked option < $100/yr | "Current account is within $100/yr of the best eligible option — switching is optional" |
+| 3 | After-tax (pre-tax if a marginal rate is missing) $ pickup of the #1 ranked option < $100/yr | "Current account is within $100/yr of the best eligible option — switching is optional" |
 | 4 | `amount_usd` > insured limit and #1 is a deposit product | Shortlist + "split across institutions or use a network-sweep program" |
 | 5 | Otherwise | Shortlist ranked by after-tax yield; #1 flagged as highest after-tax yield, user chooses |
 

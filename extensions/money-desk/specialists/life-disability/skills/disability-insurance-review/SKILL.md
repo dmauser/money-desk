@@ -69,7 +69,7 @@ description: Review and size long-term disability (LTD) coverage — the most un
 - `gross_annual_income_usd` — number, earned income (W-2 + 1099 + active K-1) covered by disability insurance
 - `employment_type` — `w2` | `self_employed`
 - `specialty_occupation` — bool (physician, dentist, surgeon, pilot, etc.)
-- `group_ltd` — `{ benefit_pct, monthly_cap_usd, elimination_days, benefit_period, definition (own_occ | any_occ | modified_own_occ), mental_nervous_limit_months, premium_paid_by (employer_pretax | employee_aftertax), cola (bool), portable (bool) }` or null
+- `group_ltd` — `{ benefit_pct, monthly_cap_usd, elimination_days, benefit_period, definition (own_occ | any_occ | modified_own_occ), mental_nervous_limit_months, premium_paid_by (employer_pretax | employee_pretax | employer_imputed | employee_aftertax), cola (bool), portable (bool) }` or null — `employee_pretax` = employee pays through a §125 cafeteria plan (benefits taxable); `employer_imputed` = employer pays and the premium is added to the employee's W-2 wages (benefits tax-free)
 - `individual_policies` — list of `{ monthly_benefit_usd, definition, cola (bool), noncancelable (bool) }`
 - `state_disability_program` — bool
 - `effective_tax_rate_pct` — number, %, combined average federal + state rate expected on a taxable benefit
@@ -94,7 +94,7 @@ description: Review and size long-term disability (LTD) coverage — the most un
 
 1. `gross_monthly = gross_annual_income_usd / 12`; `target = 0.60 × gross_monthly`.
 2. `group_gross = min(benefit_pct/100 × gross_monthly, monthly_cap_usd)` (0 if no group LTD).
-3. `group_after_tax = group_gross × (1 − effective_tax_rate_pct/100)` if `premium_paid_by = employer_pretax`, else `group_gross`.
+3. `group_after_tax = group_gross × (1 − effective_tax_rate_pct/100)` if `premium_paid_by` is `employer_pretax` or `employee_pretax` (benefits taxable), else `group_gross` (`employer_imputed` or `employee_aftertax` — benefits tax-free).
 4. `individual_total = Σ individual_policies.monthly_benefit_usd`.
 5. `gap = max(0, target − group_after_tax − individual_total)`; supplemental benefit to shop = `ceil(gap / 100) × 100`.
 6. `effective_replacement_pct = (group_after_tax + individual_total) / gross_monthly × 100`, 1 decimal.

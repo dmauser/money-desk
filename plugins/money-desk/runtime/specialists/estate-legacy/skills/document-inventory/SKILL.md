@@ -31,7 +31,7 @@ description: Build a structured inventory of all estate-related documents — wi
    - **Burial / funeral preferences** — if documented.
 2. **For each document:** date executed, where stored, who has copies, whether it's still current (named executors still living, addresses current, named minor children now adults, etc.).
 3. **Gap flag.** Missing categories listed first — every adult should have at least a will + POAs + healthcare directive.
-4. **Stale flag.** Documents > 5 years old are `review`; > 10 years old are `refresh`; any document predating a divorce, remarriage, or new child is presumptively stale.
+4. **Stale flag.** Documents > 5 years old are `review`; > 10 years old are `refresh`; any document predating a marriage, divorce, remarriage, or new child is presumptively stale.
 5. **State-specific notes.** Some doc types vary by state (e.g., transfer-on-death deeds aren't available everywhere; community property states have specific rules). Flag for the user to confirm with an attorney.
 6. **Master register output.** A single doc that lists every estate document, where it lives, and who has access. Stored in a place the executor / agents can actually find.
 
@@ -81,7 +81,7 @@ None — no year-specific figures are used.
 1. **Categories** are always listed in the Input-keys order (10 rows minimum, one row per document when several exist).
 2. **Status per document**, first match wins:
    - `missing` — `exists` is `no` or `unsure`.
-   - `refresh` — `date_executed` unknown, or more than 10 years before `review_date`, or before any `divorce`, `remarriage`, `birth`, `adoption`, `death` of a named person, or `state_move` event; or any named person has `living = false`; or a trust has `funded = false`.
+   - `refresh` — `date_executed` unknown, or more than 10 years before `review_date`, or before any `marriage`, `divorce`, `remarriage`, `birth`, `adoption`, `death` of a named person, or `state_move` event; or any named person has `living = false`; or a trust has `funded = false`.
    - `review` — more than 5 years before `review_date`, or a named minor has since turned 18, or any named contact is not current.
    - `current` — otherwise.
 3. **Required core** = will, financial POA, healthcare POA, living will (advance directive). `core_missing` = count of core categories with status `missing`.

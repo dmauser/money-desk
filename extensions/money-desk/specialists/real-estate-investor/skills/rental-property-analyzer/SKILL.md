@@ -94,7 +94,7 @@ Names match the intake schema `md_re_skill_rental_property_analyzer` (workbook n
 | Land allocation | **Ask — no default** (county assessor ratio) | — |
 | Depreciation life | `md_facts` → `mortgage_and_real_estate_2026.residential_rental_depreciation_life_years_27_5` | `[FHFA / IRS RE 2026]` |
 | Recapture rate cap | 25% on unrecaptured §1250 gain (statute) | IRC §1(h)(1)(E) |
-| NIIT threshold | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `.niit_threshold_single` | `[IRS 2026 limits]` |
+| NIIT threshold | `md_facts` → `income_tax_brackets_mfj_2026.niit_threshold_mfj` / `.niit_threshold_single` | `[IRS 2026 brackets]` |
 
 md_facts stores percentages as fractions (`0.05` = 5%); convert before use.
 

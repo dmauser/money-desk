@@ -22,9 +22,11 @@ description: For each named savings goal (home down payment, wedding, sabbatical
 ## Workflow
 
 1. **Time-horizon bucket each goal.**
-   - **< 2 years** — capital preservation. Assumed return: current HYSA / T-bill rate (cite it) minus `md_facts` inflation.
-   - **2–5 years** — conservative 40/60 blend. Assumed real return built from `md_facts` equity and bond real-return defaults (state explicitly).
-   - **5+ years** — equity-heavy 80/20. Assumed real return built from the same `md_facts` defaults.
+   - **< 3 years** — capital preservation. Assumed return: current HYSA / T-bill rate (cite it) minus `md_facts` inflation.
+   - **3–5 years** — 20/80 equity/bond. Assumed real return built from `md_facts` equity and bond real-return defaults (state explicitly).
+   - **5–10 years** — 30/70 (40/60 for a `nice_to_have` goal).
+   - **10+ years** — 80/20. Assumed real return built from the same `md_facts` defaults.
+   - Same horizon table as the Investment Policy Statement skill (Investing Advisor), so both skills give one allocation for one goal.
    - Exact formulas: Determinism rules step 3.
 2. **Compute required monthly contribution** for each goal.
    - PMT formula: PMT = (FV − PV × (1+r)^n) × r / ((1+r)^n − 1), where r = monthly rate, n = months.
@@ -37,8 +39,8 @@ description: For each named savings goal (home down payment, wedding, sabbatical
    - Show the user the trade-offs explicitly; don't pick for them.
 5. **Account/allocation recommendation per goal:**
    - Short-horizon: HYSA, named sub-account ("Wedding 2026").
-   - Mid-horizon: brokerage with 40/60 equity/bond allocation, low-cost index funds.
-   - Long-horizon: brokerage with 80/20 equity/bond allocation; if 10+ years, often eligible to share allocation with retirement assets via Investing Advisor.
+   - Mid-horizon (3–10 years): brokerage with the bucket's equity/bond allocation (20/80 or 30/70), low-cost index funds.
+   - Long-horizon (10+ years): brokerage with 80/20 equity/bond allocation; often eligible to share allocation with retirement assets via Investing Advisor.
 6. **Tax-account check.** Down payment can use up to $10k Roth IRA earnings penalty-free for first-time-buyer (lifetime); for other goals, taxable usually correct.
 
 ## Required citations
@@ -70,7 +72,7 @@ Markdown report `./money-desk/net-worth-goals/goal-plan-<YYYYMMDD>.md`:
 - `goals` — list of `{ name, target_usd, target_basis (today_dollars | future_dollars), target_yyyy_mm, saved_usd, priority (must_have | want | nice_to_have) }`
 - `monthly_capacity_usd` — number; total monthly savings capacity after taxes, essentials, EF, retirement, and debt payoff
 - `start_yyyy_mm` — first contribution month (default: next calendar month)
-- `cash_apy_pct` — number; current HYSA / T-bill yield (for goals < 24 months)
+- `cash_apy_pct` — number; current HYSA / T-bill yield (for goals < 36 months)
 - `first_time_homebuyer` — bool (optional; for the Roth IRA check)
 
 ### Assumptions
@@ -82,7 +84,7 @@ Markdown report `./money-desk/net-worth-goals/goal-plan-<YYYYMMDD>.md`:
 | Inflation | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_inflation_rate` (decimal) | `[ASSUMPTION]` |
 | Equity real return | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_equity_real_return_rate` | `[ASSUMPTION]` |
 | Bond real return | `md_facts` → `behavioral_assumptions_safe_defaults.long_term_bond_real_return_rate` | `[ASSUMPTION]` |
-| Cash yield (< 24-month goals) | Look up via `md_sources` / deposit-rate policy; if unavailable, 0% real (cash = inflation) | `[ASSUMPTION]` |
+| Cash yield (< 36-month goals) | Look up via `md_sources` / deposit-rate policy; if unavailable, 0% real (cash = inflation) | `[ASSUMPTION]` |
 | Down-payment closing costs, moving, furnishing | **Ask — no default** (size from a lender Loan Estimate; the 2–3% figure in Notes is context only) | — |
 
 ### Calculation method
@@ -94,14 +96,16 @@ All math is in **real (today's) dollars**.
 1. `n` = months from `start_yyyy_mm` to `target_yyyy_mm` inclusive. If `n` ≤ 0, the goal is "Past due — re-date".
 2. **Real target:** `today_dollars` → `FV = target_usd`; `future_dollars` → `FV = target_usd ÷ (1 + infl)^(n/12)`. `PV = saved_usd`.
 3. **Horizon bucket and annual real return `R`** (md_facts decimals):
-   - `n` < 24 → Cash: `R = cash_apy_pct/100 − infl` (0 if no cash yield is available).
-   - 24 ≤ `n` < 60 → Conservative 40/60: `R = 0.40 × equity_real + 0.60 × bond_real`.
-   - `n` ≥ 60 → Growth 80/20: `R = 0.80 × equity_real + 0.20 × bond_real`.
+   - `n` < 36 → Cash: `R = cash_apy_pct/100 − infl` (0 if no cash yield is available).
+   - 36 ≤ `n` < 60 → Conservative 20/80: `R = 0.20 × equity_real + 0.80 × bond_real`.
+   - 60 ≤ `n` ≤ 120 → Balanced 30/70: `R = 0.30 × equity_real + 0.70 × bond_real` (40/60 if `priority` = `nice_to_have`: `R = 0.40 × equity_real + 0.60 × bond_real`).
+   - `n` > 120 → Growth 80/20: `R = 0.80 × equity_real + 0.20 × bond_real`.
+   - The bucket table is this skill's own rule (identical to the Investment Policy Statement horizon table); the `savings_goal` calculator only receives the resulting `R`.
 4. **Monthly rate** `r = (1 + R)^(1/12) − 1`.
 5. **Required monthly** `PMT = (FV − PV × (1+r)^n) × r ÷ ((1+r)^n − 1)`; if `r` = 0, `PMT = (FV − PV) ÷ n`. If `PMT` ≤ 0 → $0 ("already funded"). Round **up** to the next whole dollar.
 6. **Aggregate:** `required_total = Σ PMT`; `surplus = monthly_capacity_usd − required_total`.
 7. **Deficit sequencing** (surplus < 0), applied in this order and shown as three separate scenarios: (a) **Extend** — push `target_yyyy_mm` of `nice_to_have`, then `want` goals (latest-dated first) one month at a time until surplus ≥ 0 or each is extended 24 months; (b) **Reduce** — scale `want` and `nice_to_have` targets pro-rata so surplus = 0; (c) **Increase capacity** — the shortfall amount to find via Budget Coach.
-8. **Account per bucket:** Cash → HYSA sub-account named for the goal; Conservative → brokerage, 40/60 equity/bond index funds; Growth → brokerage, 80/20; Growth with `n` ≥ 120 → flag for Investing Advisor to share the retirement allocation.
+8. **Account per bucket:** Cash → HYSA sub-account named for the goal; Conservative → brokerage, 20/80 equity/bond index funds; Balanced → brokerage, 30/70 (or 40/60); Growth → brokerage, 80/20, flagged for Investing Advisor to share the retirement allocation.
 9. **Roth IRA check:** only for a home down payment with `first_time_homebuyer` = true — note the $10,000 lifetime first-time-buyer exception to the 10% early-withdrawal penalty (IRC § 72(t)(2)(F); fixed by statute, not indexed); never used in the PMT math.
 10. **Rounding:** compute in cents; report whole dollars; show FV, PV, R, r, n per goal.
 

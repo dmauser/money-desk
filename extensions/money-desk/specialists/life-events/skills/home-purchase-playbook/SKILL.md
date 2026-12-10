@@ -30,7 +30,7 @@ description: Pre-approval through 90-days-post-close runbook for buying a home. 
    - **PMI** if down payment < 20%.
    - **Maintenance reserve**: 1% of price/yr base case, 2% stress case (older + bigger = use the stress case).
    - **Cap PITI+HOA+PMI at 28% of gross income** (front-end DTI); total debt at ≤ 36%. Lender will go higher; don't.
-3. **Buy-vs-rent** — run `md_pa_skill_total_cost_of_ownership` for a buy scenario and compare to current rent × expected hold period. Surface opportunity cost of down payment.
+3. **Buy-vs-rent** — run **Rent vs Buy** (Purchase Advisor, `md_pa_skill_rent_vs_buy`) for the expected hold period against current rent. It prices the opportunity cost of the down payment and returns the break-even year.
 4. **Down-payment stack:**
    - Target 20% down to avoid PMI **OR** intentionally put less and invest the difference (legitimate strategy with low rates; less compelling at high rates).
    - Closing costs: the Loan Estimate figure; until you have one, show both 2% and 5% of price.
@@ -121,13 +121,16 @@ description: Pre-approval through 90-days-post-close runbook for buying a home. 
 
 ### Calculation method
 
+> **Calculator:** run the P&I payment in step 5 and the PMI-removal months in the Decision rules with `md_calc` → `loan_amortization` (`principal_usd` = loan, `rate_pct` = `mortgage_rate_pct`, `term_months` = `loan_term_years × 12`, `balance_at_months` = the months to test), and step 7 with `md_calc` → `rent_vs_buy` through the Rent vs Buy skill. Use its numbers verbatim, tagged `[CALCULATED]`; the steps below define what it computes — work them by hand only if `md_calc` is unavailable.
+
 1. `gross_monthly = gross_income_annual_usd / 12`.
 2. **Housing cap** = `min(0.28 × gross_monthly, 0.36 × gross_monthly − monthly_debt_payments_usd)` (PITI + HOA + PMI).
 3. **Payment factor** `M = r / (1 − (1 + r)^(−n))`, `r = mortgage_rate_pct / 100 / 12`, `n = loan_term_years × 12`. `d = down_payment_pct / 100`. `pmi = pmi_rate_pct / 100` if `d < 0.20`, else 0.
 4. **Affordability ceiling price** = `(housing_cap − insurance_annual_usd / 12 − hoa_monthly_usd) / ((1 − d) × (M + pmi / 12) + property_tax_rate_pct / 100 / 12)`. Round down to the nearest $1,000. If the numerator ≤ 0, ceiling = $0 (cannot afford at these inputs).
 5. **PITI at the evaluated price** (`target_price_usd` if given, else the ceiling): `loan = price × (1 − d)`; `P&I = loan × M`; taxes `= price × property_tax_rate_pct/100/12`; insurance `/12`; PMI `= loan × pmi/12`; plus HOA. Front-end ratio = total / gross_monthly; back-end = (total + debts) / gross_monthly.
 6. **Total cash needed** = down payment (`price × d`) + closing costs + reserves, where reserves = `reserve_months × PITI` (reserve_months from the Decision rules). Gap = `cash_available_usd − total cash needed`.
-7. **Buy-vs-rent** — run Total Cost of Ownership (Purchase Advisor) for `expected_hold_years`; report its crossover year verbatim. Do not compute a separate crossover here.
+7. **Buy-vs-rent** — run Rent vs Buy (Purchase Advisor; `md_calc` → `rent_vs_buy`) with `horizon_years = expected_hold_years` and `monthly_rent_usd = current_rent_monthly_usd`; report its break-even year and verdict verbatim. Do not compute a separate crossover here.
+   **PMI-removal months** (only when `down_payment_pct` < 20): the first month in which the scheduled balance is ≤ 80% (request) and ≤ 78% (automatic) of the purchase price — read from `loan_amortization` `balance_at_months`.
 8. **Loan offers** — for each offer: `breakeven_months = ceil((points_usd − lender_credits_usd) / (baseline_monthly_pi − monthly_pi_usd))` vs the zero-point offer; if the denominator ≤ 0, breakeven = "never". Rank offers by APR ascending; tie → lower cash to close.
 9. **Post-close** — maintenance sinking-fund transfer = `price × 1% / 12` (base case), run sub-skills in this fixed order: Beneficiary Audit → Life Insurance Needs → Withholding Check → will/POA note → Cashflow Review → Sinking Funds Setup.
 10. Rounding: compute in cents; report whole dollars; ratios to one decimal place.
@@ -138,11 +141,15 @@ Evaluate top to bottom; first match wins within each table.
 
 | # | Condition | Recommendation |
 |---|---|---|
-| 1 | `phase = pre_approval` and `credit_score` < 760 (or null) | Run Score Improvement Plan (Credit) before rate shopping |
-| 2 | Evaluated price > affordability ceiling | Do not proceed at this price; show the ceiling and the payment gap |
-| 3 | Cash gap < 0 | Under-cashed — run Goal-Based Savings Plan; state the $ shortfall |
-| 4 | `down_payment_pct` < 20 | Proceed with PMI; show PMI $/mo and the 80% / 78% LTV removal dates |
-| 5 | Otherwise | Proceed at or below the ceiling |
+| 1 | Evaluated price > affordability ceiling | Do not proceed at this price; show the ceiling and the payment gap |
+| 2 | Cash gap < 0 | Under-cashed — run Goal-Based Savings Plan; state the $ shortfall |
+| 3 | `down_payment_pct` < 20 | Proceed with PMI; show PMI $/mo and the 80% / 78% LTV removal dates |
+| 4 | Otherwise | Proceed at or below the ceiling |
+
+| # | Credit flag (independent — evaluated in addition to the table above) | |
+|---|---|---|
+| 1 | `phase = pre_approval` and `credit_score` < 760 (or null) | Also run Score Improvement Plan (Credit) before rate shopping |
+| 2 | Otherwise | No credit flag |
 
 | # | Reserve months | |
 |---|---|---|
@@ -175,7 +182,7 @@ Evaluate top to bottom; first match wins within each table.
 |---|---|---|---|---|---|
 
 ## Buy-vs-rent crossover
-{year from Total Cost of Ownership — or "Not applicable — already under contract"}
+{break-even year and verdict from Rent vs Buy (Purchase Advisor) — or "Not applicable — already under contract"}
 
 ## Loan-offer comparison
 | Lender | Rate | APR | Points | Lender credits | Breakeven (months) | Rank |
@@ -183,7 +190,7 @@ Evaluate top to bottom; first match wins within each table.
 {or "Not applicable — no offers yet"}
 
 ## Recommendation
-{decision rule # that fired and the numbers behind it}
+{decision rule # that fired and the numbers behind it; credit flag if it fired}
 
 ## Post-close 90-day checklist
 - [ ] Beneficiary Audit / title review

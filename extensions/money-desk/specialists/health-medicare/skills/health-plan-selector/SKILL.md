@@ -16,7 +16,7 @@ description: Pick the best health plan for the household this year — from an e
 - Whether plan is HDHP-qualified (deductible and out-of-pocket maximum meet the IRS HSA-eligible HDHP thresholds for the plan year — `md_facts` → `irs_contribution_limits.hdhp_min_deductible_self_only` / `_family` and `.hdhp_out_of_pocket_max_self_only` / `_family`).
 - Household composition: ages, any chronic conditions, planned procedures, expected scripts.
 - Last 12 months actual medical utilization (visits, ER, scripts, procedures) — proxy for next 12 months unless known reason to differ (planned pregnancy, planned surgery, new chronic dx).
-- Marginal tax rate (federal + FICA + state) — drives HSA tax-benefit math.
+- Marginal tax rate (federal + state only — FICA is added separately in Determinism rules step 5 when HSA contributions go through payroll) — drives HSA tax-benefit math.
 - For ACA Marketplace: household MAGI estimate (eligibility for Premium Tax Credit + cost-sharing reduction tier 100-250% FPL).
 
 ## Workflow
@@ -42,8 +42,8 @@ The pick itself follows the Decision rules below; these points explain why a pla
 ### 4. ACA Marketplace specifics (if applicable)
 - Premium Tax Credit (PTC) makes Marketplace premiums income-based; the enhanced no-cliff subsidy (8.5%-of-income cap) ran through 2025; for later years use `md_facts` → `federal_poverty_level_2026_48_states.aca_premium_tax_credit_eligibility_ceiling_post_2025_unless_extended` and verify current law via `md_sources`.
 - **MAGI levers**: increasing 401(k), HSA, traditional IRA contributions; deductible self-employed health insurance; FSA contributions — all reduce MAGI and increase PTC.
-- **Cost-Sharing Reduction (CSR)**: extra subsidy at 100-250% FPL — silver-plan only. At or below 250% FPL, choose Silver (Decision rule #4; CSR makes silver effectively a platinum-equivalent OOP structure).
-- **Reconcile at tax time**: Form 8962. If actual income > estimate, PTC clawback up to repayment cap (or full repayment above 400% FPL).
+- **Cost-Sharing Reduction (CSR)**: extra subsidy at 100-250% FPL — silver-plan only. From 100% through 250% FPL, choose Silver (Decision rule #4; CSR makes silver effectively a platinum-equivalent OOP structure).
+- **Reconcile at tax time**: Form 8962. From tax year 2026 all excess advance PTC is repaid in full — OBBBA (P.L. 119-21 §71305) removed the repayment caps for tax years beginning after 2025, so under-estimating MAGI is fully clawed back at any income. (Tax years through 2025: repayment was capped below 400% FPL.)
 
 ### 5. Cobra vs ACA Marketplace decision
 - After job loss / job change: Cobra is the employer plan continued, full premium + 2% admin fee = 102% × group-rate cost (often $700-1,500/month single, $2,000-2,500/month family).
@@ -65,6 +65,7 @@ The pick itself follows the Decision rules below; these points explain why a pla
 - IRS Pub 969 (HSA rules), IRS Pub 502 (medical and dental expenses).
 - HDHP / HSA-eligibility thresholds: IRS Revenue Procedure (annual).
 - ACA Premium Tax Credit: IRC §36B; healthcare.gov for current FPL / subsidy structure.
+- Excess advance PTC repayment caps removed from tax year 2026: IRS, "Repayment caps eliminated for excess advance payments of the Premium Tax Credit" — https://www.irs.gov/tax-professionals/eitc-central/repayment-caps-eliminated-for-excess-advance-payments-of-the-premium-tax-credit
 
 ## Disclaimer
 
@@ -107,7 +108,7 @@ Names match the intake schema `md_ih_skill_health_plan_selector`; extra plans an
 | HSA limit (self-only / family / 55+ catch-up) | `md_facts` → `irs_contribution_limits.hsa_self_only`, `.hsa_family`, `.hsa_catchup_age_55_plus` | `[IRS 2026 limits]` |
 | FICA saved on payroll HSA contributions | `md_facts` → `social_security_2026.fica_employee_rate` + `.medicare_employee_rate` (zero if `hsa_via_payroll` is false) | `[SSA 2026]` |
 | HDHP minimum deductible / maximum OOP for HSA eligibility | `md_facts` → `irs_contribution_limits.hdhp_min_deductible_self_only` / `_family` and `.hdhp_out_of_pocket_max_self_only` / `_family` for 2026 (other plan years: `md_sources`); if `plan_x_hsa_eligible` is supplied, use it. From 2026, Exchange bronze and catastrophic plans are HSA-compatible regardless | `[IRS 2026 limits]` |
-| Federal poverty level by household size | `md_facts` → `federal_poverty_level_2026_48_states.household_size_to_fpl` | `[HHS FPL 2026]` |
+| Federal poverty level by household size | PTC / CSR for a coverage year use the poverty guidelines published the year **before** `plan_year`. `md_facts` → `federal_poverty_level_2026_48_states.household_size_to_fpl` therefore applies to `plan_year` 2027 only; for any other plan year, and for Alaska / Hawaii, source the guideline via `md_sources`, else tag `[UNSOURCED]` and skip step 12 | `[HHS FPL 2026]` |
 | PTC income ceiling | `md_facts` → `federal_poverty_level_2026_48_states.aca_premium_tax_credit_eligibility_ceiling_post_2025_unless_extended` — verify current law via `md_sources` | `[HHS FPL 2026]` |
 | Marketplace net premium after PTC | **Ask — no default** (healthcare.gov / state exchange quote); the skill does not compute PTC itself | — |
 | Copays | Treated as part of `expected_annual_medical` and run through the deductible/coinsurance formula (conservative for copay-heavy PPOs) | `[ASSUMPTION]` |
@@ -131,7 +132,7 @@ Compute every plan identically; work in cents, report whole dollars.
 9. **Net cost per scenario** = annual premium + OOP − employer HSA match − HSA tax benefit.
 10. **Rank** plans by Base net cost ascending; tie → lower High net cost; tie → lower annual premium; tie → input order (A before B).
 11. **Breakeven spend** between the two lowest-Base plans: solve for S where their net costs are equal by stepping S from 0 to the larger OOP-max-reaching spend in $100 increments; report the first S where the ranking flips, or "No flip" if none.
-12. **Marketplace (if `household_magi_usd` given):** `fpl_pct = household_magi_usd / FPL(household_size) × 100`, rounded to 1 decimal. Flag CSR eligibility if `fpl_pct ≤ 250`; flag PTC ineligibility if above the sourced ceiling.
+12. **Marketplace (if `household_magi_usd` given):** `fpl_pct = household_magi_usd / FPL(household_size) × 100`, rounded to 1 decimal, using the guideline for the year before `plan_year` (Assumptions). Flag CSR eligibility if `100 ≤ fpl_pct ≤ 250`; if `fpl_pct < 100`, flag "below 100% FPL — generally not PTC / CSR eligible; check Medicaid eligibility first"; flag PTC ineligibility if above the sourced ceiling.
 13. If a required plan field is missing, stop and list the missing fields; never fill them from memory.
 
 ### Decision rules
@@ -143,7 +144,7 @@ Evaluate top to bottom; the first match is the recommendation. `base_gap` = Base
 | 1 | A required input is missing (step 13) | No recommendation — list the missing inputs |
 | 2 | No plan remains after exclusions | No recommendation — every option fails a must-have provider/drug |
 | 3 | Only 1 plan remains | That plan |
-| 4 | Marketplace shopper with `fpl_pct ≤ 250` and a Silver option is quoted | The lowest-Base Silver plan (CSR applies only to Silver) |
+| 4 | Marketplace shopper with `100 ≤ fpl_pct ≤ 250` and a Silver option is quoted | The lowest-Base Silver plan (CSR applies only to Silver) |
 | 5 | `base_gap ≤ max($250, 2% of the 1st-ranked plan's Base net cost)` | The plan with the lower High (worst-case) net cost; tie → 1st-ranked |
 | 6 | Otherwise | The 1st-ranked (lowest Base net cost) plan |
 
