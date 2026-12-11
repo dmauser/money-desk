@@ -43,13 +43,16 @@ const VERSION = (() => {
     return "0.0.0";
 })();
 
-// Compact mode (MONEY_DESK_TOOLS=compact): hosts that load every tool
-// description up front (e.g. the Claude Desktop chat tab) pay ~31k tokens for
-// the full 147-tool list. Compact mode lists only the discovery tools plus one
-// dispatcher, `md_call`, which runs any specialist tool by id.
-// Hosts with tool search (Claude Code, Cowork) should keep the default.
-const COMPACT = process.env.MONEY_DESK_TOOLS === "compact";
-const SPECIALIST_TOOL = /^md_[a-z]{2}_(?:role|orchestrate|skill_[a-z0-9_]+)$/;
+// Tool list. Compact (the default) lists the few tools used on almost every
+// question plus one dispatcher, `md_call`, which runs any other Money Desk
+// tool by id: specialists (`md_ds` loads role + workflow in one call), skills,
+// and the rarely used helpers. Prompts keep naming tools by id, so nothing
+// else changes. Fewer, distinct tools make tool choice more predictable and
+// cost ~2k tokens instead of ~36k for 147 descriptions.
+// MONEY_DESK_TOOLS=full lists every tool individually (the pre-0.29 layout).
+const COMPACT = process.env.MONEY_DESK_TOOLS !== "full";
+const LISTED = new Set(["md_route", "md_capabilities", "md_calc", "md_facts", "md_sources", "md_report_quality"]);
+const SPECIALIST = /^md_[a-z]{2}$/;
 
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -57,15 +60,18 @@ const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 // PRESENCE_NOTE, plus the host-adaptation notes Claude needs because the
 // specialist prompts were written for Copilot CLI built-ins.
 export const INSTRUCTIONS = [
-    `money-desk: ${specialistCount} personal-finance specialists, ${tools.length} tools.`,
+    `money-desk: ${specialistCount} personal-finance specialists.`,
     "When the user mentions personal finance, budgeting, taxes, investing, retirement, debt, credit, " +
         "insurance (health / auto / home / life / disability / Medicare / LTC), estate, a major purchase decision, " +
         "college / 529 / FAFSA, net worth / emergency fund, self-employment / 1099 / S-corp, a life event " +
         "(annual review, new baby, job change, home purchase, inheritance, layoff), rental property / house hacking, " +
         "market panic / FOMO / couples money / lifestyle inflation, FIRE / safe-withdrawal-rate, or cross-border / " +
         "expat / FBAR / PFIC / moving country — call `md_capabilities` for the specialist map, or `md_route` with " +
-        "the user's query to pick a specialist. Then call the specialist's `<prefix>_role`, `<prefix>_orchestrate`, " +
-        "and `<prefix>_skill_<id>` tools in that order.",
+        "the user's query to pick a specialist. " +
+        (COMPACT
+            ? "Then load the specialist with `md_call` `{ \"tool\": \"<prefix>\" }` (role + workflow in one call) and run its " +
+              "skills with `md_call` `{ \"tool\": \"<prefix>_skill_<id>\" }`."
+            : "Then call the specialist's `<prefix>_role`, `<prefix>_orchestrate`, and `<prefix>_skill_<id>` tools in that order."),
     "Math: when a skill's Calculation method names a calculator, call `md_calc` and quote its numbers verbatim " +
         "(tag `[CALCULATED]`) instead of doing the arithmetic yourself.",
     "Before any user-facing deliverable call `md_report_quality` (defaults to markdown inline; PDF/DOCX/XLSX/HTML " +
@@ -82,10 +88,11 @@ export const INSTRUCTIONS = [
         "(4) Show users friendly skill / specialist names, never raw tool ids.",
     ...(COMPACT
         ? [
-              "Compact mode: specialist tools (`<prefix>_role`, `<prefix>_orchestrate`, `<prefix>_skill_<id>`) are not " +
-                  "listed individually. Wherever a prompt names one, run it with `md_call`: " +
-                  '`{ "tool": "<tool id>" }` first, then for gated skills `{ "tool": "<tool id>", "inputs": { … } }` ' +
-                  "after the user answers the intake questions.",
+              "Tool ids: prompts name Money Desk tools by id (`md_<prefix>_role`, `md_<prefix>_orchestrate`, " +
+                  "`md_<prefix>_skill_<id>`, `md_preferences`, `md_intake`, `md_citation_conventions`, `md_changelog`, " +
+                  "`md_renderers_sync`, `md_renderers_ensure`). Any `md_*` id that is not in your tool list is run with " +
+                  '`md_call`: `{ "tool": "<id>" }`; for a gated skill, call again with `{ "tool": "<id>", "inputs": { … } }` ' +
+                  'after the user answers; for other tools pass their arguments as `{ "tool": "<id>", "args": { … } }`.',
           ]
         : []),
 ].join("\n\n");
@@ -95,19 +102,46 @@ const byName = new Map(tools.map((t) => [t.name, t]));
 const MD_CALL = {
     name: "md_call",
     description:
-        "Run any Money Desk specialist tool by id: a role (`md_<prefix>_role`), orchestrator (`md_<prefix>_orchestrate`) " +
-        "or skill (`md_<prefix>_skill_<id>`). Get ids from `md_route` or `md_capabilities`. Skills are intake-gated: " +
-        "call once without `inputs` to get the questions, ask the user, then call again with `inputs`.",
+        "Run any Money Desk tool by id. A specialist prefix (`md_ds`) loads its role and workflow in one call; a skill " +
+        "(`md_<prefix>_skill_<id>`) runs that skill; any other `md_*` id named in a prompt (`md_preferences`, `md_intake`, " +
+        "`md_<prefix>_role`, …) runs that tool. Get ids from `md_route` or `md_capabilities`. Skills are intake-gated: call " +
+        "once without `inputs` to get the questions, ask the user, then call again with `inputs`.",
     inputSchema: {
         type: "object",
         properties: {
-            tool: { type: "string", description: "Tool id, e.g. `md_ds_skill_payoff_plan` or `md_tx_role`" },
+            tool: { type: "string", description: "Tool id, e.g. `md_ds`, `md_ds_skill_payoff_plan`, `md_preferences`" },
             inputs: { type: "object", description: "Intake answers for a gated skill (second call only)" },
+            args: { type: "object", description: "Arguments for a non-skill tool, e.g. `{ \"skill\": \"payoff plan\" }` for md_intake" },
         },
         required: ["tool"],
     },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    // Reaches md_renderers_sync, which writes the renderer cache when the user accepts an export.
+    annotations: { readOnlyHint: false, openWorldHint: false },
 };
+
+// md_call: resolve an id to a registry call. Returns a CallToolResult.
+async function dispatch(args) {
+    const id = args?.tool;
+    const unknown = (why) => ({
+        content: [{ type: "text", text: `${why}: ${id}. Call md_route or md_capabilities for valid ids.` }],
+        isError: true,
+    });
+    if (typeof id !== "string" || id === "md_call") return unknown("Unknown Money Desk tool id");
+    if (SPECIALIST.test(id)) {
+        const role = byName.get(`${id}_role`);
+        const orch = byName.get(`${id}_orchestrate`);
+        if (!role || !orch) return unknown("Unknown specialist");
+        const parts = [await role.handler({}), await orch.handler({})].map((r) => toCallToolResult(r).content[0].text);
+        return { content: [{ type: "text", text: `${parts[0]}\n\n---\n\n# Workflow\n\n${parts[1]}` }] };
+    }
+    const t = byName.get(id);
+    if (!t) return unknown("Unknown Money Desk tool id");
+    const isSkill = /_skill_/.test(id);
+    const callArgs = isSkill
+        ? args.inputs && typeof args.inputs === "object" ? { inputs: args.inputs } : {}
+        : args.args && typeof args.args === "object" ? args.args : {};
+    return toCallToolResult(await t.handler(callArgs));
+}
 
 const fullToolList = tools.map((t) => ({
     name: t.name,
@@ -116,7 +150,7 @@ const fullToolList = tools.map((t) => ({
     annotations: { readOnlyHint: !/renderers_(sync|ensure)$/.test(t.name), openWorldHint: false },
 }));
 
-const toolList = COMPACT ? [...fullToolList.filter((t) => !SPECIALIST_TOOL.test(t.name)), MD_CALL] : fullToolList;
+export const toolList = COMPACT ? [...fullToolList.filter((t) => LISTED.has(t.name)), MD_CALL] : fullToolList;
 
 // Normalize a registry handler result into an MCP CallToolResult.
 export function toCallToolResult(result) {
@@ -155,21 +189,12 @@ export async function handleMessage(msg) {
         case "tools/list":
             return reply({ tools: toolList });
         case "tools/call": {
-            let name = params?.name;
-            let args = params?.arguments ?? {};
-            if (name === "md_call") {
-                name = args.tool;
-                if (typeof name !== "string" || !SPECIALIST_TOOL.test(name) || !byName.has(name)) {
-                    return reply({
-                        content: [{ type: "text", text: `Unknown specialist tool id: ${name}. Call md_route or md_capabilities for valid ids.` }],
-                        isError: true,
-                    });
-                }
-                args = args.inputs && typeof args.inputs === "object" ? { inputs: args.inputs } : {};
-            }
-            const t = byName.get(name);
-            if (!t) return fail(-32602, `Unknown tool: ${params?.name}`);
+            const name = params?.name;
+            const args = params?.arguments ?? {};
             try {
+                if (name === "md_call") return reply(await dispatch(args));
+                const t = byName.get(name);
+                if (!t) return fail(-32602, `Unknown tool: ${name}`);
                 return reply(toCallToolResult(await t.handler(args)));
             } catch (err) {
                 return reply({ content: [{ type: "text", text: `money-desk tool error: ${err?.message ?? err}` }], isError: true });
@@ -219,5 +244,5 @@ if (isMain) {
         await Promise.allSettled([...inflight]);
         process.exit(0);
     });
-    process.stderr.write(`[money-desk] MCP server v${VERSION} ready — ${specialistCount} specialists, ${tools.length} tools\n`);
+    process.stderr.write(`[money-desk] MCP server v${VERSION} ready — ${specialistCount} specialists, ${toolList.length} tools listed (${COMPACT ? "compact" : "full"})\n`);
 }

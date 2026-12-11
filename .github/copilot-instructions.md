@@ -48,9 +48,11 @@ Keep the plugin / marketplace / manifest versions equal to `package.json`
 **Version:** bump only `package.json` + `CHANGELOG.md`; `npm run build:plugin`
 (part of `npm pretest`) copies the version into `manifest.json`,
 `.claude-plugin/marketplace.json`, `claude-plugin/plugin.json` and the
-generated plugin. **Compact mode:** `MONEY_DESK_TOOLS=compact` makes the MCP
-server list only discovery tools + `md_call` (dispatcher by tool id); keep
-skill/role prompts referring to tools by their full id so both modes work.
+generated plugin. **Compact tool list (MCP default):** the MCP server lists
+seven tools and runs every other tool by id through `md_call` (a bare prefix
+such as `md_ds` loads role + workflow). `MONEY_DESK_TOOLS=full` lists all
+tools. Keep skill/role prompts referring to tools by their full id so both
+modes (and the Copilot extension, which registers every tool) work.
 
 ## Conventions you must preserve
 

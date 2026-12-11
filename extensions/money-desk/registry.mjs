@@ -938,10 +938,10 @@ function routeQuery(query) {
     const lines = [`Matched ${matches.length} specialist(s):\n`];
     for (const m of matches) {
         lines.push(`### ${m.domain}`);
-        lines.push(`- Role: \`${m.prefix}_role\`  |  Orchestrate: \`${m.prefix}_orchestrate\``);
+        lines.push(`- Specialist id: \`${m.prefix}\` (\`md_call\` loads role + workflow in one call)  |  Role: \`${m.prefix}_role\`  |  Orchestrate: \`${m.prefix}_orchestrate\``);
         lines.push("");
     }
-    lines.push("**Next:** Call the role tool, then follow the orchestrator workflow.");
+    lines.push("**Next:** Load the specialist (role, then its orchestrator workflow) and follow the workflow.");
     return lines.join("\n");
 }
 

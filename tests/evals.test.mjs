@@ -70,7 +70,8 @@ const PREFIXES = new Set(ROUTES.map((r) => r.prefix));
 for (const c of CASES.filter((c) => c.name.startsWith("route-"))) {
     test(`eval ${c.name}: md_route reaches the expected specialist`, () => {
         const g = c.graders.find((g) => g.name === "reaches-skill");
-        const prefix = /__(md_[a-z]{2})_skill_/.exec(g.tool)?.[1];
+        assert.match(g.tool, /__md_call$/, "skills run through md_call");
+        const prefix = /(md_[a-z]{2})_skill_/.exec(g.input_match ?? "")?.[1];
         assert.ok(PREFIXES.has(prefix), `unknown prefix ${prefix}`);
         const matched = ROUTES.filter((r) => r.trigger.test(c.prompt.body)).map((r) => r.prefix);
         assert.ok(matched.includes(prefix), `router matched [${matched}] for: ${c.prompt.body.trim()}`);

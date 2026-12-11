@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] — 2026-12-11
+
+### Changed
+
+- **Seven tools instead of 147 (MCP server default).** The Claude plugin,
+  Desktop Extension and manual MCP configs now list `md_route`,
+  `md_capabilities`, `md_call`, `md_calc`, `md_facts`, `md_sources` and
+  `md_report_quality` — about 7k characters of tool definitions instead of
+  145k. Every other tool (specialists, skills, `md_preferences`,
+  `md_intake`, renderers, …) runs by id through `md_call`, so skill
+  prompts are unchanged. `MONEY_DESK_TOOLS=full` restores the full list;
+  the Copilot CLI extension is unaffected.
+- **One call loads a specialist:** `md_call` with a bare prefix
+  (`{ "tool": "md_ds" }`) returns the role and the orchestrator workflow
+  together. `md_route` now names that id.
+- `md_call` reaches every tool, not only specialist ones; non-skill tools
+  take their arguments as `args`. Tools left off the list stay callable by
+  name for clients that cached the old list.
+- The router skill describes the compact flow and no longer lists a
+  stale subset of calculators or limits facts to 2026.
+- Eval routing cases check the skill id passed to `md_call`.
+
 ## [0.28.0] — 2026-12-11
 
 ### Added

@@ -35,6 +35,10 @@
 
 ## 🆕 What's New
 
+### v0.29.0 — Seven tools instead of 147
+
+The MCP server now lists seven tools (about 95% fewer characters of tool definitions) and runs every specialist and skill by id through `md_call`; `{ "tool": "md_ds" }` loads a specialist's role and workflow in one call. Set `MONEY_DESK_TOOLS=full` for the old list.
+
 ### v0.28.0 — Eval suite and router fixes
 
 A deterministic eval suite (`npm run eval`) now checks what Claude does with the plugin: which skill it reaches, whether it asks instead of inventing numbers, and whether it quotes the calculators' exact figures. Building it found and fixed a dozen everyday phrasings the router missed, such as "self-employed", "Roth conversions" and "keep renting or buy".
@@ -305,7 +309,7 @@ ls ~/.copilot/extensions/money-desk/
 
 ### Option F — Claude Desktop / Claude Code / Cowork (plugin)
 
-This repo is also a **Claude plugin** and a one-plugin **marketplace**. The plugin bundles a zero-dependency MCP server (`extensions/money-desk/mcp-server.mjs`) that serves the same 147 tools as the Copilot extension, plus a `money-desk` router skill. Requires **Node.js 18+** on `PATH`.
+This repo is also a **Claude plugin** and a one-plugin **marketplace**. The plugin bundles a zero-dependency MCP server (`extensions/money-desk/mcp-server.mjs`) that serves the same specialists and skills as the Copilot extension, plus a `money-desk` router skill. It lists seven tools (`md_route`, `md_capabilities`, `md_call`, `md_calc`, `md_facts`, `md_sources`, `md_report_quality`) and runs every specialist, skill and helper by id through `md_call`. Requires **Node.js 18+** on `PATH`.
 
 **Claude Desktop (Cowork / Code tabs) and Claude Code:**
 
@@ -330,7 +334,7 @@ In Claude Desktop you can also add the marketplace from **Customize → Plugins 
 }
 ```
 
-Add `"MONEY_DESK_TOOLS": "compact"` to `env` to list 13 tools instead of 147 (recommended for the chat tab, which loads every tool description up front; the Desktop Extension sets it for you). Specialists are then run through a single `md_call` tool.
+The server lists 7 tools by default (about 7k characters of tool definitions instead of 145k for all 147). Add `"MONEY_DESK_TOOLS": "full"` to `env` to list every specialist, skill and helper as its own tool instead.
 
 `MONEY_DESK_WORKDIR` is optional — it pins where exported reports (`./money-desk/<specialist>/`) and the renderer cache are written. Without it, deliverables are rendered inline in chat (the default).
 

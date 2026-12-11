@@ -73,20 +73,24 @@ function rpc(messages, env = {}) {
     });
 }
 
-test("MCP server handshake, tools/list and a gated skill call", async () => {
+test("full mode (MONEY_DESK_TOOLS=full): handshake, every tool listed, a gated skill call", async () => {
     const { tools } = await import("../extensions/money-desk/registry.mjs");
-    const res = await rpc([
-        { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } } },
-        { jsonrpc: "2.0", method: "notifications/initialized" },
-        { jsonrpc: "2.0", id: 2, method: "tools/list" },
-        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "md_bc_skill_monthly_plan", arguments: {} } },
-        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "does_not_exist", arguments: {} } },
-    ]);
+    const res = await rpc(
+        [
+            { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } } },
+            { jsonrpc: "2.0", method: "notifications/initialized" },
+            { jsonrpc: "2.0", id: 2, method: "tools/list" },
+            { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "md_bc_skill_monthly_plan", arguments: {} } },
+            { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "does_not_exist", arguments: {} } },
+        ],
+        { MONEY_DESK_TOOLS: "full" },
+    );
 
     const init = res.get(1).result;
     assert.equal(init.protocolVersion, "2025-06-18");
     assert.equal(init.serverInfo.version, pkg.version);
     assert.match(init.instructions, /md_capabilities/);
+    assert.doesNotMatch(init.instructions, /md_call/);
 
     const listed = res.get(2).result.tools;
     assert.deepEqual(listed.map((t) => t.name).sort(), tools.map((t) => t.name).sort());
@@ -99,26 +103,38 @@ test("MCP server handshake, tools/list and a gated skill call", async () => {
     assert.equal(res.get(4).error.code, -32602);
 });
 
-test("compact mode lists discovery tools + md_call and dispatches by id", async () => {
+test("compact mode is the default: seven tools, md_call runs everything else by id", async () => {
     const { tools } = await import("../extensions/money-desk/registry.mjs");
     const call = (id, args) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "md_call", arguments: args } });
-    const res = await rpc(
-        [
-            { jsonrpc: "2.0", id: 1, method: "tools/list" },
-            call(2, { tool: "md_ds_skill_payoff_plan" }),
-            call(3, { tool: "md_ds_skill_payoff_plan", inputs: { monthly_budget_usd: 900 } }),
-            call(4, { tool: "md_tx_role" }),
-            call(5, { tool: "md_facts" }),
-            call(6, { tool: "../etc/passwd" }),
-        ],
-        { MONEY_DESK_TOOLS: "compact" },
-    );
+    const res = await rpc([
+        { jsonrpc: "2.0", id: 1, method: "tools/list" },
+        { jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } } },
+        call(3, { tool: "md_ds_skill_payoff_plan" }),
+        call(4, { tool: "md_ds_skill_payoff_plan", inputs: { monthly_budget_usd: 900 } }),
+        call(5, { tool: "md_ds" }),
+        call(6, { tool: "md_tx_role" }),
+        call(7, { tool: "md_intake", args: { skill: "payoff plan" } }),
+        call(8, { tool: "md_preferences" }),
+        call(9, { tool: "md_zz" }),
+        call(10, { tool: "../etc/passwd" }),
+        call(11, { tool: "md_call" }),
+        { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "md_ds_skill_payoff_plan", arguments: {} } },
+    ]);
     const listed = res.get(1).result.tools.map((t) => t.name);
-    const discovery = tools.map((t) => t.name).filter((n) => !/^md_[a-z]{2}_(role|orchestrate|skill_)/.test(n));
-    assert.deepEqual(listed.sort(), [...discovery, "md_call"].sort());
-    assert.match(res.get(2).result.content[0].text, /intake required/);
-    assert.match(res.get(3).result.content[0].text, /Inputs received/);
-    assert.notEqual(res.get(4).result.isError, true);
-    assert.equal(res.get(5).result.isError, true, "md_call only dispatches specialist tools");
-    assert.equal(res.get(6).result.isError, true);
+    assert.deepEqual(listed.sort(), ["md_calc", "md_call", "md_capabilities", "md_facts", "md_report_quality", "md_route", "md_sources"]);
+    assert.match(res.get(2).result.instructions, /md_call/);
+
+    const text = (id) => res.get(id).result.content[0].text;
+    assert.match(text(3), /intake required/);
+    assert.match(text(4), /Inputs received/);
+    // A bare prefix loads the role and the workflow together.
+    const ds = tools.find((t) => t.name === "md_ds_orchestrate");
+    assert.match(text(5), /# Workflow/);
+    assert.ok(text(5).includes((await ds.handler({})).slice(0, 200)), "md_ds includes the orchestrator workflow");
+    assert.notEqual(res.get(6).result.isError, true);
+    assert.match(text(7), /Payoff Plan/);
+    assert.notEqual(res.get(8).result.isError, true);
+    for (const id of [9, 10, 11]) assert.equal(res.get(id).result.isError, true, `id ${id} must be rejected`);
+    // Unlisted tools stay callable by name for clients that cached the old list.
+    assert.match(res.get(12).result.content[0].text, /intake required/);
 });
