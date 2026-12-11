@@ -35,6 +35,10 @@
 
 ## 🆕 What's New
 
+### v0.28.0 — Eval suite and router fixes
+
+A deterministic eval suite (`npm run eval`) now checks what Claude does with the plugin: which skill it reaches, whether it asks instead of inventing numbers, and whether it quotes the calculators' exact figures. Building it found and fixed a dozen everyday phrasings the router missed, such as "self-employed", "Roth conversions" and "keep renting or buy".
+
 ### v0.27.1 — Mortgage workbook fix
 
 The Mortgage Strategy Review spreadsheet now agrees with the skill: pay-down-versus-invest accounts for whether you itemize, and refinance savings are measured over how long you plan to keep the loan.

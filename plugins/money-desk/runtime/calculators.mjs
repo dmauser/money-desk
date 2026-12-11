@@ -14,6 +14,15 @@
 
 export class CalcError extends Error {}
 
+// Source tag for a figure read from the facts table, named for the tax year
+// actually loaded (`income_tax_brackets_mfj_2027` when the 2027 table is used).
+function factsSource(facts, agency, what, topic) {
+    const year = facts?._meta?.tax_year ?? 2026;
+    const name = facts?._topic_names?.[topic] ?? topic;
+    const label = agency.includes("Pub") ? agency : [agency, year, what].filter(Boolean).join(" ");
+    return `[${label} via md_facts ${name}]`;
+}
+
 // ── helpers ────────────────────────────────────────────────────────────
 
 const cents = (usd) => Math.round(usd * 100);
@@ -416,7 +425,7 @@ function rmd(p, facts) {
         accounts,
         withdrawal_groups: groups,
         total_rmd_usd: usd(cents(accounts.reduce((a, x) => a + x.rmd_usd, 0))),
-        source: "[IRS Pub 590-B Table III via md_facts rmd_and_qcd_2026]",
+        source: factsSource(facts, "IRS Pub 590-B Table III", "", "rmd_and_qcd_2026"),
         notes: [
             "Uniform Lifetime Table only. If the sole beneficiary is a spouse more than 10 years younger, use the Joint Life table (Pub 590-B Table II) instead.",
             "Inherited accounts follow different rules and are out of scope.",
@@ -568,7 +577,7 @@ function federalIncomeTax(p, facts) {
         effective_rate_on_taxable_income_pct: incomeC ? +((taxC / incomeC) * 100).toFixed(2) : 0,
         room_to_top_of_bracket_usd: marginal.max === null ? null : Math.round(usd(cents(marginal.max) - incomeC)),
         by_bracket: detail,
-        source: "[IRS 2026 brackets via md_facts income_tax_brackets_mfj_2026]",
+        source: factsSource(facts, "IRS", "brackets", "income_tax_brackets_mfj_2026"),
         notes: ["Ordinary income tax on taxable income only (after deductions). Excludes LTCG / qualified-dividend rates, NIIT, AMT, credits, and state tax."],
     };
 }
@@ -947,7 +956,7 @@ function socialSecurity(p, facts) {
             withheld_per_year_before_fra_year_usd: Math.round(withheld),
             withheld_in_fra_year_usd: Math.round(fraYear),
             withheld_share_pct: +(withheldShare * 100).toFixed(1),
-            source: "[SSA 2026 via md_facts social_security_2026]",
+            source: factsSource(facts, "SSA", "", "social_security_2026"),
         };
     }
 

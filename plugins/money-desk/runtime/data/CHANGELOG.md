@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] — 2026-12-11
+
+### Added
+
+- **Eval suite** (`claude-plugin/evals/`, shipped in the plugin) for
+  `claude plugin eval`: 23 cases covering routing and intake, calculator
+  use, the tax year, and guardrails. Every grader is deterministic
+  (`tool_used` / `regex`, no LLM judge), cases run against the real MCP
+  server, and each runs 3 times to measure consistency. Run with
+  `npm run eval` (or `eval:smoke`, `eval:compare`); see
+  `claude-plugin/evals/README.md`.
+- `tests/evals.test.mjs` keeps the suite honest offline: deterministic
+  graders only, the router reaches every routing case's specialist, and
+  each calc case's expected figures are what the calculator returns.
+
+### Fixed
+
+- **Router (`md_route`) gaps.** Common phrasings matched no specialist
+  because word stems were followed by a word boundary, so inflected
+  forms never matched: "self-employed", "quarterly estimated taxes",
+  "Roth conversions", "tax-loss harvesting", "withdrawal sequencing",
+  "expense tracking", "currency hedging", "emotional investing". Also
+  added "pay down my mortgage faster", "buying our first house", "lease
+  a car instead of buying", "keep renting or buy", "pay off my credit
+  cards", and "which accounts to withdraw from first".
+- **Estate & Legacy no longer fires on "will" and "trust"** as everyday
+  words ("How much will I owe?"); it now needs "my will", "living
+  trust", "revocable trust" and similar.
+- Calculator source tags name the tax year actually used (the 2027
+  bracket table was cited as `income_tax_brackets_mfj_2026`).
+- The rent-vs-buy workbook test and the renderer README example use a
+  neutral example scenario instead of a named city.
+
 ## [0.27.1] — 2026-12-09
 
 ### Fixed

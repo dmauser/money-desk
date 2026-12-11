@@ -78,6 +78,26 @@ const ROUTING_CASES = [
     ["should I buy or lease a new car", ["Purchase Advisor"], { excludes: ["Life Events"] }],
     ["rebalance my IRA", ["Investing Advisor"], { excludes: ["Life Events"] }],
     ["best HYSA rates right now", ["Investing Advisor"], { excludes: ["Life Events"] }],
+
+    // ── v0.28.0: plain phrasings that used to match nothing ───────────
+    // Word stems followed by \b could not match their inflected forms
+    // ("self-employed", "estimated", "conversions").
+    ["Should I pay down my mortgage faster or invest it?", ["Real Estate Investor"]],
+    ["Should I do Roth conversions this year?", ["Retirement Planner"]],
+    ["We're buying our first house this year", ["Life Events"]],
+    ["I want to lease a car instead of buying one", ["Purchase Advisor"]],
+    ["Should I keep renting or buy a home?", ["Purchase Advisor"]],
+    ["How do I pay off three credit cards and a car loan fastest?", ["Debt Strategist"]],
+    ["I'm self-employed, how much are my quarterly estimated taxes?", ["Self-Employed Planner", "Tax Planner"]],
+    ["Which accounts should I withdraw from first in retirement?", ["Retirement Planner"]],
+    ["tax-loss harvesting this year", ["Tax Planner"]],
+    ["expense tracking categories", ["Budget Coach"]],
+    ["currency hedging for my portfolio abroad", ["International / Expat"]],
+    // Estate & Legacy must not fire on the everyday words "will" / "trust".
+    ["How much will I owe in federal income tax?", ["Tax Planner"], { excludes: ["Estate & Legacy"] }],
+    ["I don't trust index funds, review my portfolio", ["Investing Advisor"], { excludes: ["Estate & Legacy"] }],
+    ["Do I need a will or a living trust?", ["Estate & Legacy"]],
+    ["Should I set up a revocable trust?", ["Estate & Legacy"]],
 ];
 
 for (const [query, expected, opts = {}] of ROUTING_CASES) {

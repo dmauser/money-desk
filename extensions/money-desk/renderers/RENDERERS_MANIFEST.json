@@ -1,29 +1,29 @@
 {
-  "extension_version": "0.27.1",
-  "generated_at": "2026-12-10T00:11:59.621Z",
+  "extension_version": "0.28.0",
+  "generated_at": "2026-12-11T17:05:12.252Z",
   "files": {
     "README.md": {
-      "sha256": "61a87475330b684b5910812066af654a2233a23a5f92026579bad569693769f2",
-      "bytes": 13791
+      "sha256": "a194c5c092247651b29476c4d388eb90ce42bcdfe2625420a996db3f4d52504a",
+      "bytes": 13793
     },
     "_branded.py": {
-      "sha256": "a770ec20d3257d05722635a542ca27606cf9516bbe343666751e3447941ad3eb",
+      "sha256": "b35dcdc84aba834710f06098556e1aec9000a1b5e05a36ab6492dc678aa81ccd",
       "bytes": 5536
     },
     "make_docx.py": {
-      "sha256": "e0343daf1e6677f03394a5ed351b84c683bda6bdb8462cb4cfbb886880be3501",
+      "sha256": "a102c8a4504cb130d76f78f16196d7df0dfa4aa306df4df02ca1f69ebf331839",
       "bytes": 10212
     },
     "make_html.py": {
-      "sha256": "0f288fb2e900f68a58c9390bcd53d9a180d77bbe8ac8af497a499968b5b5b410",
+      "sha256": "f6797e7153118bd637a60aec40a9c7f7a1dcebecccd6b73c6fb5b4ce9263093e",
       "bytes": 7953
     },
     "make_pdf.py": {
-      "sha256": "7b12506f6e3bb8512944b2fc8bf5430e9cf6ae6131125f6999f5b1a5a0fe26f8",
+      "sha256": "16450dc8f506186d57e9e752aab3303e6bb6229092b5c4c03151503b785fe1ba",
       "bytes": 9356
     },
     "make_xlsx.py": {
-      "sha256": "0c4623a28623d504a53422e0d4ab2bf159188c6006c46f3142f9bf775a4606f4",
+      "sha256": "98500ca777dbe24ce4128c98c515a2e73ae246e091bde3bfdaa1c210c53101d5",
       "bytes": 30558
     }
   }

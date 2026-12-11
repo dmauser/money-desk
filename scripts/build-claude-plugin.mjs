@@ -11,6 +11,7 @@
 //   extensions/money-desk/           → plugins/money-desk/runtime/   (minus tests/)
 //   claude-plugin/plugin.json        → plugins/money-desk/.claude-plugin/plugin.json (version from package.json)
 //   claude-plugin/skills/            → plugins/money-desk/skills/
+//   claude-plugin/evals/             → plugins/money-desk/evals/      (eval cases; run results under evals/results/ are kept, never built)
 //
 // Usage: node scripts/build-claude-plugin.mjs [--check]
 //   --check  exit 1 if the generated plugin is out of date (used by tests).
@@ -24,6 +25,8 @@ const OUT = join(REPO, "plugins", "money-desk");
 const pkg = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8"));
 
 const EXCLUDE = new Set(["tests", "__pycache__", ".pytest_cache", "node_modules", "extension.mjs"]);
+// `claude plugin eval` writes run results here; they are local output, not plugin files.
+const EVAL_RESULTS = join("evals", "results");
 
 function listFiles(dir, base = dir, out = []) {
     for (const name of readdirSync(dir).sort()) {
@@ -63,6 +66,10 @@ function expected() {
     const skillsSrc = join(REPO, "claude-plugin", "skills");
     for (const rel of listFiles(skillsSrc)) files.set(join("skills", rel), readFileSync(join(skillsSrc, rel)));
 
+    // Eval cases for `claude plugin eval` (see claude-plugin/evals/README.md).
+    const evalsSrc = join(REPO, "claude-plugin", "evals");
+    if (existsSync(evalsSrc)) for (const rel of listFiles(evalsSrc)) files.set(join("evals", rel), readFileSync(join(evalsSrc, rel)));
+
     // Listing icon (square PNG) — the plugin validator looks for it here.
     const icon = join(REPO, "claude-plugin", "icon.png");
     if (existsSync(icon)) files.set(join(".claude-plugin", "icon.png"), readFileSync(icon));
@@ -79,11 +86,21 @@ function expected() {
     return files;
 }
 
+function pruneEmptyDirs(dir) {
+    for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (statSync(p).isDirectory()) {
+            pruneEmptyDirs(p);
+            if (readdirSync(p).length === 0) rmSync(p, { recursive: true, force: true });
+        }
+    }
+}
+
 const norm = (b) => b.toString("utf8").replace(/\r\n/g, "\n");
 
 function diff(files) {
     const problems = [];
-    const actual = existsSync(OUT) ? new Set(listFiles(OUT)) : new Set();
+    const actual = existsSync(OUT) ? new Set(listFiles(OUT).filter((rel) => !rel.startsWith(EVAL_RESULTS))) : new Set();
     for (const [rel, buf] of files) {
         const p = join(OUT, rel);
         if (!existsSync(p)) problems.push(`missing: ${rel}`);
@@ -126,7 +143,11 @@ if (process.argv.includes("--check")) {
     console.log("plugins/money-desk is up to date.");
 } else {
     syncVersions(true);
-    rmSync(OUT, { recursive: true, force: true });
+    // Clear everything except eval run results.
+    if (existsSync(OUT)) {
+        for (const rel of listFiles(OUT)) if (!rel.startsWith(EVAL_RESULTS)) rmSync(join(OUT, rel), { force: true });
+        pruneEmptyDirs(OUT);
+    }
     for (const [rel, buf] of files) {
         const p = join(OUT, rel);
         mkdirSync(dirname(p), { recursive: true });

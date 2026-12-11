@@ -12,7 +12,7 @@ Money Desk ships **20 specialists** with **95 skills** plus 2 discovery tools (`
 | 1 | 💵 Budget Coach | `md_bc` | `md_bc_role` | `md_bc_orchestrate` | `budget`, `cash`, `flow`, `spending` |
 | 2 | 🧾 Tax Planner | `md_tx` | `md_tx_role` | `md_tx_orchestrate` | `plan`, `planning`, `return`, `prep` |
 | 3 | 📈 Investing Advisor | `md_iv` | `md_iv_role` | `md_iv_orchestrate` | `portfolio`, `review`, `allocation`, `check` |
-| 4 | 🏖️ Retirement Planner | `md_rp` | `md_rp_role` | `md_rp_orchestrate` | `retir`, `ement`, `contribution`, `conversion` |
+| 4 | 🏖️ Retirement Planner | `md_rp` | `md_rp_role` | `md_rp_orchestrate` | `retir`, `ement`, `contributions`, `conversions` |
 | 5 | 💳 Debt Strategist | `md_ds` | `md_ds_role` | `md_ds_orchestrate` | `debt`, `payoff`, `plan`, `strategy` |
 | 6 | 🪪 Credit & Identity | `md_ci` | `md_ci_role` | `md_ci_orchestrate` | `credit`, `report`, `score`, `bureau` |
 | 7 | 🏥 Health & Medicare | `md_ih` | `md_ih_role` | `md_ih_orchestrate` | `health`, `insurance`, `plan`, `HDHP` |
@@ -22,7 +22,7 @@ Money Desk ships **20 specialists** with **95 skills** plus 2 discovery tools (`
 | 11 | 🛒 Purchase Advisor | `md_pa` | `md_pa_role` | `md_pa_orchestrate` | `lease`, `lease`, `rent`, `rent` |
 | 12 | 🎓 Education Planner | `md_ed` | `md_ed_role` | `md_ed_orchestrate` | `college`, `savings`, `fund`, `cost` |
 | 13 | 📊 Net Worth & Goals | `md_nw` | `md_nw_role` | `md_nw_orchestrate` | `worth`, `emergency`, `fund`, `sinking` |
-| 14 | 💼 Self-Employed Planner | `md_se` | `md_se_role` | `md_se_orchestrate` | `self`, `employ`, `freelanc`, `income` |
+| 14 | 💼 Self-Employed Planner | `md_se` | `md_se_role` | `md_se_orchestrate` | `self`, `employ`, `ment`, `freelanc` |
 | 15 | 🌟 Life Events | `md_le` | `md_le_role` | `md_le_orchestrate` | `annual`, `financial`, `review`, `year` |
 | 16 | 🏘️ Real Estate Investor | `md_re` | `md_re_role` | `md_re_orchestrate` | `rental`, `property`, `real`, `estate` |
 | 17 | 🧠 Behavioral Coach | `md_bh` | `md_bh_role` | `md_bh_orchestrate` | `panic`, `king`, `FOMO`, `fear` |

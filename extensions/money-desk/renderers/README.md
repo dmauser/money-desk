@@ -220,7 +220,7 @@ rather than a static snapshot.
 
 ```jsonc
 {
-  "title": "Rent vs Buy — Dallas",
+  "title": "Rent vs Buy — Example",
   "specialist": "Purchase Advisor",
   "named_ranges": [
     { "name": "mortgage_term_years", "ref": "Inputs!$B$4" },
@@ -287,5 +287,5 @@ produced (e.g., on a clean Windows host without LibreOffice). Pass
 `--require-recalc` on CI / when shipping a real deliverable to make a
 skipped recalc gate fail with exit code 2 instead. The Python test
 suite under `extensions/money-desk/tests/` exercises the schema, the
-validator, and the canonical Dallas Rent vs Buy regression to lock in
+validator, and the canonical Rent vs Buy example regression to lock in
 the fix.

@@ -7,7 +7,7 @@ $3,726, off by ~75% - and where Summary BUY / RENT net-worth cells
 both resolved to the same Analysis cell, making the headline verdict
 identical for both options.
 
-Dallas canonical scenario (defaults baked into the template):
+Example scenario (defaults baked into the template):
     home_price             $700,000
     down_payment_pct       20%        ($140,000)
     mortgage_rate          7.00%
@@ -16,7 +16,7 @@ Dallas canonical scenario (defaults baked into the template):
     home_appreciation      3% / year
     investment_return      6% / year   (post-tax alternative)
     rent_inflation         4% / year
-    starting_rent_monthly  $2,875      (calibrated to user's target NW)
+    starting_rent_monthly  $2,875      (example value)
     property_tax_annual    $8,750
     hoa_monthly            $0
     maintenance_pct        1% of home_price
@@ -35,48 +35,48 @@ from conftest import load_template
 
 
 @pytest.fixture
-def dallas_workbook(build_workbook, tmp_xlsx_path):
+def example_workbook(build_workbook, tmp_xlsx_path):
     spec = load_template("purchase-advisor", "rent-vs-buy")
     return build_workbook(spec, tmp_xlsx_path)
 
 
-def test_dallas_monthly_pi(dallas_workbook, recalc):
+def test_example_monthly_pi(example_workbook, recalc):
     """The bug that started it all. If a future refactor swaps
     mortgage_term_years for holding_horizon_yrs in the PMT formula
     (or any other named-ref typo), this catches it immediately
     ($3,726 vs $6,502 is way outside the $5 tolerance)."""
-    get = recalc(dallas_workbook)
+    get = recalc(example_workbook)
     pi = get("Summary", "B3")
     assert pi == pytest.approx(3726.0, abs=5.0), \
         f"Monthly P&I {pi:.2f} drifted outside $5 of $3,726 - check PMT named refs"
 
 
-def test_dallas_buy_net_worth(dallas_workbook, recalc):
-    get = recalc(dallas_workbook)
+def test_example_buy_net_worth(example_workbook, recalc):
+    get = recalc(example_workbook)
     buy = get("Summary", "B7")
     assert buy == pytest.approx(394340.0, abs=1000.0), \
         f"BUY net worth {buy:,.0f} drifted outside $1,000 of $394,340"
 
 
-def test_dallas_rent_net_worth(dallas_workbook, recalc):
-    get = recalc(dallas_workbook)
+def test_example_rent_net_worth(example_workbook, recalc):
+    get = recalc(example_workbook)
     rent = get("Summary", "B8")
     assert rent == pytest.approx(565700.0, abs=5000.0), \
         f"RENT net worth {rent:,.0f} drifted outside $5,000 of $565,700"
 
 
-def test_dallas_difference_meaningful(dallas_workbook, recalc):
+def test_example_difference_meaningful(example_workbook, recalc):
     """The original bug made this DIFFERENCE = $0."""
-    get = recalc(dallas_workbook)
+    get = recalc(example_workbook)
     diff = get("Summary", "B9")
     assert diff > 150_000, \
         f"RENT - BUY difference {diff:,.0f} should exceed $150,000"
 
 
-def test_summary_buy_and_rent_are_distinct(dallas_workbook, recalc):
+def test_summary_buy_and_rent_are_distinct(example_workbook, recalc):
     """Belt-and-suspenders: directly assert BUY != RENT. The exact bug
     we saw in production was identical values in those two cells."""
-    get = recalc(dallas_workbook)
+    get = recalc(example_workbook)
     buy = get("Summary", "B7")
     rent = get("Summary", "B8")
     assert abs(rent - buy) > 100_000, \

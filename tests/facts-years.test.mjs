@@ -95,6 +95,15 @@ for (const year of factsYears().filter((y) => y !== 2026)) {
         assert.equal(parsed.facts_tax_year, year);
         assert.equal(parsed.result.tax_year, year);
         assert.ok(Number.isFinite(parsed.result.tax_usd));
+        // The source tag names the table actually used, not always 2026.
+        assert.equal(parsed.result.source, `[IRS ${year} brackets via md_facts income_tax_brackets_mfj_${year}]`);
+    });
+
+    test(`rmd cites the ${year} facts topic`, async () => {
+        const facts = await loadFacts(year);
+        const out = runCalculator("rmd", { birth_year: 1951, age_at_year_end: 75, accounts: [{ name: "IRA", type: "traditional_ira", prior_year_end_balance_usd: 100000 }] }, facts);
+        const parsed = JSON.parse(out.split("```json")[1].split("```")[0]);
+        assert.equal(parsed.result.source, `[IRS Pub 590-B Table III via md_facts rmd_and_qcd_${year}]`);
     });
 }
 
