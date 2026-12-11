@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-12-11
+
+### Added
+
+- **`md_import`: read bank, card and brokerage exports in code.** CSV / TSV
+  and OFX / QFX from any provider (no vendor formats: columns are found by
+  common header names). Returns the skill inputs a file can fill —
+  `transactions` for Cashflow Review, Subscription Audit and Category Audit;
+  `holdings` for Portfolio Review, Allocation Check and Fund Expense Audit —
+  plus totals, monthly figures, outflow by the file's categories, possible
+  transfers and recurring charges. Every rule it applies is reported
+  (`columns_detected`, `rules`, `sign_check`, `skipped`) for the user to
+  confirm. Exact decimal money (no floating point), card and account
+  numbers masked to the last 4 digits, 5 MB / 50,000-row limits, local
+  `path` restricted to export file types. Listed in the compact tool set
+  (now eight tools).
+- `tests/importers.test.mjs` (30 tests): a known-truth year of
+  transactions imported from 8 real-world layouts (signed, US dates with
+  `$` and preamble/footer, debit/credit columns, card-style positive
+  outflows, type column, semicolon + day/month + decimal comma, tab +
+  parentheses, OFX) must match independently computed totals; 40 random
+  ledgers × 8 layouts; quoting, dates, signs, recurring-charge boundaries,
+  privacy masking, injection-as-data, positions (CSV and OFX), limits,
+  clear errors; byte-identical output for the same file and identical
+  totals regardless of row order or line endings; 50,000 rows in about
+  0.25 s.
+- Eval cases `import-subscriptions` and `import-positions` (25 cases).
+
+### Fixed (found by the validation suite before release)
+
+- Card exports with a Type column: rows whose type is not debit/credit
+  (e.g. "Payment") now follow the file's own sign convention.
+- "4 Mar 2026"-style dates were read as 2020.
+- `1.005` rounded to 1.00 through floating point; money is now parsed as
+  exact decimals.
+- A weekly grocery store was reported as a recurring charge; a recurring
+  charge now needs at least 75% of the merchant's charges at the steady
+  amount.
+- `md_calc`'s description no longer says the tax calculator is 2026-only.
+
 ## [0.29.0] — 2026-12-11
 
 ### Changed

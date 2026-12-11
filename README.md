@@ -35,6 +35,10 @@
 
 ## 🆕 What's New
 
+### v0.30.0 — Import bank, card and brokerage exports
+
+Share a CSV or OFX/QFX export and `md_import` reads it in code: transactions for cash-flow, subscription and category reviews, or holdings for portfolio reviews, with totals, monthly figures and recurring charges. It works with any provider's export, shows the rules it applied for you to confirm, and masks account numbers.
+
 ### v0.29.0 — Seven tools instead of 147
 
 The MCP server now lists seven tools (about 95% fewer characters of tool definitions) and runs every specialist and skill by id through `md_call`; `{ "tool": "md_ds" }` loads a specialist's role and workflow in one call. Set `MONEY_DESK_TOOLS=full` for the old list.

@@ -103,7 +103,7 @@ test("full mode (MONEY_DESK_TOOLS=full): handshake, every tool listed, a gated s
     assert.equal(res.get(4).error.code, -32602);
 });
 
-test("compact mode is the default: seven tools, md_call runs everything else by id", async () => {
+test("compact mode is the default: eight tools, md_call runs everything else by id", async () => {
     const { tools } = await import("../extensions/money-desk/registry.mjs");
     const call = (id, args) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "md_call", arguments: args } });
     const res = await rpc([
@@ -121,7 +121,7 @@ test("compact mode is the default: seven tools, md_call runs everything else by 
         { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "md_ds_skill_payoff_plan", arguments: {} } },
     ]);
     const listed = res.get(1).result.tools.map((t) => t.name);
-    assert.deepEqual(listed.sort(), ["md_calc", "md_call", "md_capabilities", "md_facts", "md_report_quality", "md_route", "md_sources"]);
+    assert.deepEqual(listed.sort(), ["md_calc", "md_call", "md_capabilities", "md_facts", "md_import", "md_report_quality", "md_route", "md_sources"]);
     assert.match(res.get(2).result.instructions, /md_call/);
 
     const text = (id) => res.get(id).result.content[0].text;

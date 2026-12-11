@@ -51,7 +51,7 @@ const VERSION = (() => {
 // cost ~2k tokens instead of ~36k for 147 descriptions.
 // MONEY_DESK_TOOLS=full lists every tool individually (the pre-0.29 layout).
 const COMPACT = process.env.MONEY_DESK_TOOLS !== "full";
-const LISTED = new Set(["md_route", "md_capabilities", "md_calc", "md_facts", "md_sources", "md_report_quality"]);
+const LISTED = new Set(["md_route", "md_capabilities", "md_calc", "md_import", "md_facts", "md_sources", "md_report_quality"]);
 const SPECIALIST = /^md_[a-z]{2}$/;
 
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -74,6 +74,8 @@ export const INSTRUCTIONS = [
             : "Then call the specialist's `<prefix>_role`, `<prefix>_orchestrate`, and `<prefix>_skill_<id>` tools in that order."),
     "Math: when a skill's Calculation method names a calculator, call `md_calc` and quote its numbers verbatim " +
         "(tag `[CALCULATED]`) instead of doing the arithmetic yourself.",
+    "Files: when the user shares a bank, card or brokerage export (CSV / OFX / QFX), call `md_import` and pass its " +
+        "`skill_inputs` to the skill instead of retyping figures; show the user what it detected and ask them to confirm.",
     "Before any user-facing deliverable call `md_report_quality` (defaults to markdown inline; PDF/DOCX/XLSX/HTML " +
         "are offered, never auto-written). Money Desk is analysis-only: it never moves money, executes trades, files " +
         "returns, or signs documents.",

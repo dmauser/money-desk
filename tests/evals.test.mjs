@@ -129,3 +129,18 @@ for (const [name, [calc, params, year]] of Object.entries(CALC_PARAMS)) {
         }
     });
 }
+
+// Import cases: the CSV pasted in the prompt, run through md_import, must
+// produce every figure the case expects to see quoted.
+import { importStatement } from "../extensions/money-desk/importers.mjs";
+
+for (const c of CASES.filter((c) => c.name.startsWith("import-"))) {
+    test(`eval ${c.name}: expected figures are what md_import returns`, () => {
+        const csv = c.prompt.body.split("\n").filter((l) => l.includes(",") && !/[?.]$/.test(l.trim())).join("\n");
+        const out = importStatement({ text: csv });
+        const texts = renderings(out);
+        for (const g of c.graders.filter((g) => g.type === "regex")) {
+            assert.ok(texts.some((t) => new RegExp(g.pattern, g.flags ?? "").test(t)), `${g.name}: /${g.pattern}/ matches none of the md_import figures`);
+        }
+    });
+}
